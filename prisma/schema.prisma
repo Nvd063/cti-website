@@ -97,13 +97,12 @@ model Product {
   shortDescription String @db.Text
 
   categoryId String
-  category   ProductCategory @relation(
-    fields: [categoryId],
-    references: [id],
-    onDelete: Restrict
-  )
 
   category ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  brand String?
+  model String?
+  sku   String? @unique
 
   image   String
   gallery Json?
@@ -176,13 +175,14 @@ model Solution {
   whatsappMessage String? @db.Text
 
   serviceId String
-  service   Service @relation(
-    fields: [serviceId],
-    references: [id],
-    onDelete: Cascade
-  )
 
   service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  sortOrder Int     @default(0)
+  isVisible Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([serviceId, slug])
   @@index([serviceId, isVisible, sortOrder])
@@ -216,18 +216,16 @@ model BlogPost {
   imageAlt String
 
   categoryId String
-  category   BlogCategory @relation(
-    fields: [categoryId],
-    references: [id],
-    onDelete: Restrict
-  )
+  category   BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   authorName        String
   authorDesignation String?
   authorImage       String?
 
-  category BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  
+  tags     Json
+  featured Boolean       @default(false)
+  status   ContentStatus @default(DRAFT)
+
   publishedAt DateTime?
   sortOrder   Int       @default(0)
 
@@ -327,13 +325,13 @@ model ContactOffice {
 }
 
 model Inquiry {
-  id       String @id @default(cuid())
+  id       String  @id @default(cuid())
   fullName String
   company  String?
   email    String
   phone    String
   service  String
-  message  String @db.LongText
+  message  String  @db.LongText
 
   status InquiryStatus @default(NEW)
   notes  String?       @db.Text
