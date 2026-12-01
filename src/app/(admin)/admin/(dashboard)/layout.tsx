@@ -3,6 +3,8 @@ import { Suspense } from "react";
 
 import { requireAdmin } from "@/lib/permissions";
 
+export const instant = false;
+
 async function ProtectedContent({
   children,
 }: {
