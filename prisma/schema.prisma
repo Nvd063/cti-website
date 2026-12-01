@@ -59,11 +59,7 @@ model ActivityLog {
   description String? @db.Text
   metadata    Json?
 
-  admin AdminUser? @relation(
-    fields: [adminId],
-    references: [id],
-    onDelete: SetNull
-  )
+  admin AdminUser? @relation(fields: [adminId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
 
@@ -107,9 +103,7 @@ model Product {
     onDelete: Restrict
   )
 
-  brand String?
-  model String?
-  sku   String? @unique
+  category ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   image   String
   gallery Json?
@@ -188,11 +182,7 @@ model Solution {
     onDelete: Cascade
   )
 
-  sortOrder Int     @default(0)
-  isVisible Boolean @default(true)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
 
   @@unique([serviceId, slug])
   @@index([serviceId, isVisible, sortOrder])
@@ -236,11 +226,8 @@ model BlogPost {
   authorDesignation String?
   authorImage       String?
 
-  tags Json
-
-  featured Boolean       @default(false)
-  status   ContentStatus @default(DRAFT)
-
+  category BlogCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  
   publishedAt DateTime?
   sortOrder   Int       @default(0)
 
