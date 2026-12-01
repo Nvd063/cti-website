@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import { PrismaClient } from "../src/generated/prisma/client";
 
@@ -6,6 +7,9 @@ import { seedServices } from "./seeds/services.seed";
 import { seedBlogs } from "./seeds/blogs.seed";
 import { seedAbout } from "./seeds/about.seed";
 import { seedContact } from "./seeds/contact.seed";
+
+import { seedHome } from "./seeds/home.seed";
+import { seedSettings } from "./seeds/settings.seed";
 
 async function main() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -21,7 +25,9 @@ async function main() {
     target.hostname !== "srv2067.hstgr.io" ||
     target.pathname !== "/u703622036_cti_v2"
   ) {
-    throw new Error("Unexpected database target. Seeding cancelled.");
+    throw new Error(
+      "Unexpected database target. Seeding cancelled."
+    );
   }
 
   const prisma = new PrismaClient();
@@ -36,6 +42,9 @@ async function main() {
         await seedBlogs(db);
         await seedAbout(db);
         await seedContact(db);
+
+        await seedHome(db);
+        await seedSettings(db);
       },
       {
         maxWait: 15000,
@@ -43,7 +52,9 @@ async function main() {
       }
     );
 
-    console.log("Database seeding completed successfully.");
+    console.log(
+      "Database seeding completed successfully."
+    );
   } finally {
     await prisma.$disconnect();
   }
