@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Header from "@/components/header/Header";
-import Footer from "@/components/footer/Footer";
 import "./globals.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://ctit.com.pk";
@@ -47,9 +45,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Header />
+        
         {children}
-        <Footer />
+        
       </body>
     </html>
   );
