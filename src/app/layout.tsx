@@ -1,12 +1,11 @@
-
 import type { Metadata } from "next";
 import Header from "@/components/header/Header";
 import Footer from "@/components/footer/Footer";
 import "./globals.css";
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://ctit.com.pk";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://ctit.com.pk";
+
+const isStaging = process.env.APP_ENV === "staging";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -19,8 +18,8 @@ export const metadata: Metadata = {
   applicationName: "CTI System & Solutions",
 
   robots: {
-    index: true,
-    follow: true,
+    index: !isStaging,
+    follow: !isStaging,
   },
 
   openGraph: {
