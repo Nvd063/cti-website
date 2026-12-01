@@ -3,7 +3,8 @@ import "server-only";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-
+import { allowGlobalLoginAttempt } from "@/lib/security/global-rate-limit";
+import { securityConfig } from "@/config/security";
 
 import { loginSchema } from "@/lib/validations/auth";
 import { AdminRole } from "@/generated/prisma/enums";
@@ -18,7 +19,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
   session: {
     strategy: "jwt",
-    maxAge: 8 * 60 * 60,
+    maxAge: securityConfig.session.maxAge,
   },
 
   pages: {
@@ -41,6 +42,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
 
       async authorize(credentials) {
+        const allowed = await allowGlobalLoginAttempt();
+
+        if (!allowed) {
+          return null;
+        }
         const result = loginSchema.safeParse(credentials);
 
         if (!result.success) {

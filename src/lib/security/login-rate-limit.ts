@@ -3,9 +3,10 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 15 * 60 * 1000;
-const LOCKOUT_MS = 15 * 60 * 1000;
+import { securityConfig } from "@/config/security";
+const MAX_ATTEMPTS = securityConfig.login.maxAttempts;
+const WINDOW_MS = securityConfig.login.windowMs;
+const LOCKOUT_MS = securityConfig.login.lockoutMs;
 
 type LoginVerification = {
   id: string;
