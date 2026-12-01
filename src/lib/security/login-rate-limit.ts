@@ -1,9 +1,8 @@
-
 import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-
+import type { Prisma } from "@/generated/prisma/client";
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 const LOCKOUT_MS = 15 * 60 * 1000;
@@ -18,7 +17,7 @@ type LoginVerification = {
 
 export async function verifyRateLimitedLogin(
   email: string,
-  verify: () => Promise<LoginVerification | null>
+  verify: (db: Prisma.TransactionClient) => Promise<LoginVerification | null>,
 ): Promise<LoginVerification | null> {
   const identifier = createHash("sha256")
     .update(email.trim().toLowerCase())
@@ -55,10 +54,7 @@ export async function verifyRateLimitedLogin(
 
       const now = new Date();
 
-      if (
-        record.lockedUntil &&
-        record.lockedUntil.getTime() > now.getTime()
-      ) {
+      if (record.lockedUntil && record.lockedUntil.getTime() > now.getTime()) {
         return null;
       }
 
@@ -71,15 +67,11 @@ export async function verifyRateLimitedLogin(
 
       const resetWindow = expiredWindow || expiredLock;
 
-      const previousAttempts = resetWindow
-        ? 0
-        : record.attempts;
+      const previousAttempts = resetWindow ? 0 : record.attempts;
 
-      const windowStart = resetWindow
-        ? now
-        : record.windowStart;
+      const windowStart = resetWindow ? now : record.windowStart;
 
-      const admin = await verify();
+      const admin = await verify(db);
 
       // Reset counters after successful authentication.
       if (admin) {
@@ -93,9 +85,7 @@ export async function verifyRateLimitedLogin(
       const attempts = previousAttempts + 1;
 
       const lockedUntil =
-        attempts >= MAX_ATTEMPTS
-          ? new Date(Date.now() + LOCKOUT_MS)
-          : null;
+        attempts >= MAX_ATTEMPTS ? new Date(Date.now() + LOCKOUT_MS) : null;
 
       await db.loginAttempt.update({
         where: { identifier },
@@ -111,6 +101,6 @@ export async function verifyRateLimitedLogin(
     {
       maxWait: 5000,
       timeout: 15000,
-    }
+    },
   );
 }

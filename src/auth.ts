@@ -1,14 +1,17 @@
-
 import "server-only";
 
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 
-import { prisma } from "@/lib/prisma";
+
 import { loginSchema } from "@/lib/validations/auth";
 import { AdminRole } from "@/generated/prisma/enums";
 import { verifyRateLimitedLogin } from "@/lib/security/login-rate-limit";
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
+  "cti-invalid-account-placeholder",
+  12,
+);
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
@@ -46,24 +49,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const { email, password } = result.data;
 
-        const verifiedAdmin = await verifyRateLimitedLogin(
-          email,
-          async () => {
-            const admin = await prisma.adminUser.findUnique({
-              where: { email },
-            });
+        return verifyRateLimitedLogin(email, async (db) => {
+          const admin = await db.adminUser.findUnique({
+            where: { email },
+          });
 
-            if (!admin || !admin.isActive) {
-              return null;
-            }
+          const validPassword = await bcrypt.compare(
+            password,
+            admin?.passwordHash ?? DUMMY_PASSWORD_HASH,
+          );
 
-            const validPassword = await bcrypt.compare(
-              password,
-              admin.passwordHash,
-            );
-
-            if (!validPassword) {
-              await prisma.activityLog.create({
+          if (!admin || !admin.isActive || !validPassword) {
+            if (admin) {
+              await db.activityLog.create({
                 data: {
                   adminId: admin.id,
                   action: "LOGIN_FAILED",
@@ -72,46 +70,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                   description: "Invalid login credentials.",
                 },
               });
-
-              return null;
             }
 
-            return {
-              id: admin.id,
-              name: admin.name,
-              email: admin.email,
-              image: admin.image,
-              role: admin.role,
-            };
-          },
-        );
+            return null;
+          }
 
-        if (!verifiedAdmin) {
-          return null;
-        }
-
-        await prisma.$transaction([
-          prisma.adminUser.update({
-            where: {
-              id: verifiedAdmin.id,
-            },
+          await db.adminUser.update({
+            where: { id: admin.id },
             data: {
               lastLoginAt: new Date(),
             },
-          }),
+          });
 
-          prisma.activityLog.create({
+          await db.activityLog.create({
             data: {
-              adminId: verifiedAdmin.id,
+              adminId: admin.id,
               action: "LOGIN",
               entity: "AdminUser",
-              entityId: verifiedAdmin.id,
-              description: "Admin logged in successfully.",
+              entityId: admin.id,
+              description: "Admin credentials verified successfully.",
             },
-          }),
-        ]);
+          });
 
-        return verifiedAdmin;
+          return {
+            id: admin.id,
+            name: admin.name,
+            email: admin.email,
+            image: admin.image,
+            role: admin.role,
+          };
+        });
       },
     }),
   ],
