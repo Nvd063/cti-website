@@ -11,7 +11,8 @@
     "db:validate": "prisma validate",
     "db:studio": "prisma studio",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "admin:create": "tsx prisma/scripts/create-admin.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
