@@ -1,6 +1,7 @@
 import { requireAdmin } from "@/lib/permissions";
 import { logoutAction } from "@/actions/auth.actions";
 import { ShieldCheck, LogOut } from "lucide-react";
+export const instant = false;
 
 export default async function AdminDashboardPage() {
   const admin = await requireAdmin();
