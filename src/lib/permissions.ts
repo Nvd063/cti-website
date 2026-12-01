@@ -1,13 +1,20 @@
+
 import "server-only";
+
+import { connection } from "next/server";
+import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { redirect } from "next/navigation";
+
 import type { AdminRole } from "@/generated/prisma/enums";
 
 export async function requireAdmin(
   allowedRoles?: AdminRole[]
 ) {
+  // Authentication must run at request time.
+  await connection();
+
   const session = await auth();
 
   if (!session?.user?.id) {
@@ -18,7 +25,6 @@ export async function requireAdmin(
     where: {
       id: session.user.id,
     },
-
     select: {
       id: true,
       name: true,
