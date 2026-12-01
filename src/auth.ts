@@ -6,13 +6,8 @@ import bcrypt from "bcryptjs";
 
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations/auth";
-
-export const {
-  handlers,
-  auth,
-  signIn,
-  signOut,
-} = NextAuth({
+import { AdminRole } from "@/generated/prisma/enums";
+export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
 
   session: {
@@ -58,7 +53,7 @@ export const {
 
         const validPassword = await bcrypt.compare(
           password,
-          admin.passwordHash
+          admin.passwordHash,
         );
 
         if (!validPassword) {
@@ -106,10 +101,20 @@ export const {
     },
 
     async session({ session, token }) {
-      if (session.user && token.sub) {
-        session.user.id = token.sub;
-        session.user.role = token.role;
+      const role = token.role;
+
+      if (
+        !session.user ||
+        !token.sub ||
+        (role !== AdminRole.SUPER_ADMIN &&
+          role !== AdminRole.ADMIN &&
+          role !== AdminRole.EDITOR)
+      ) {
+        throw new Error("Invalid admin session.");
       }
+
+      session.user.id = token.sub;
+      session.user.role = role;
 
       return session;
     },
