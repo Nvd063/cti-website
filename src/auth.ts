@@ -1,0 +1,117 @@
+import "server-only";
+
+import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
+
+import { prisma } from "@/lib/prisma";
+import { loginSchema } from "@/lib/validations/auth";
+
+export const {
+  handlers,
+  auth,
+  signIn,
+  signOut,
+} = NextAuth({
+  secret: process.env.AUTH_SECRET,
+
+  session: {
+    strategy: "jwt",
+    maxAge: 8 * 60 * 60,
+  },
+
+  pages: {
+    signIn: "/admin/login",
+  },
+
+  providers: [
+    Credentials({
+      name: "CTI Admin",
+
+      credentials: {
+        email: {
+          label: "Email",
+          type: "email",
+        },
+        password: {
+          label: "Password",
+          type: "password",
+        },
+      },
+
+      async authorize(credentials) {
+        const result = loginSchema.safeParse(credentials);
+
+        if (!result.success) {
+          return null;
+        }
+
+        const { email, password } = result.data;
+
+        const admin = await prisma.adminUser.findUnique({
+          where: { email },
+        });
+
+        if (!admin || !admin.isActive) {
+          return null;
+        }
+
+        const validPassword = await bcrypt.compare(
+          password,
+          admin.passwordHash
+        );
+
+        if (!validPassword) {
+          return null;
+        }
+
+        await prisma.$transaction([
+          prisma.adminUser.update({
+            where: { id: admin.id },
+            data: {
+              lastLoginAt: new Date(),
+            },
+          }),
+
+          prisma.activityLog.create({
+            data: {
+              adminId: admin.id,
+              action: "LOGIN",
+              entity: "AdminUser",
+              entityId: admin.id,
+              description: "Admin logged in successfully.",
+            },
+          }),
+        ]);
+
+        return {
+          id: admin.id,
+          name: admin.name,
+          email: admin.email,
+          image: admin.image,
+          role: admin.role,
+        };
+      },
+    }),
+  ],
+
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.sub = user.id;
+        token.role = user.role;
+      }
+
+      return token;
+    },
+
+    async session({ session, token }) {
+      if (session.user && token.sub) {
+        session.user.id = token.sub;
+        session.user.role = token.role;
+      }
+
+      return session;
+    },
+  },
+});
