@@ -2,6 +2,10 @@ import "server-only";
 
 import mysql from "mysql2/promise";
 
+const databaseUrl = new URL(process.env.DATABASE_URL!);
+
+databaseUrl.searchParams.delete("sslaccept");
+
 const globalForDb = globalThis as unknown as {
   mysqlPool: mysql.Pool | undefined;
 };
@@ -9,7 +13,7 @@ const globalForDb = globalThis as unknown as {
 export const db =
   globalForDb.mysqlPool ??
   mysql.createPool({
-    uri: process.env.DATABASE_URL,
+    uri: databaseUrl.toString(),
     ssl: {
       rejectUnauthorized: true,
     },
