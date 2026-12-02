@@ -507,3 +507,10 @@ model AdminSession {
   @@index([adminId])
   @@index([expiresAt])
 }
+
+model MediaFile {
+  id        String   @id @db.VarChar(191)
+  data      Bytes    @db.MediumBlob
+  mimeType  String   @default("image/webp") @db.VarChar(100)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+}

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, type ReactNode } from "react";
@@ -6,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
   Package,
   Layers,
   Wrench,
@@ -32,9 +30,9 @@ const navigation = [
     label: "Overview",
     items: [
       {
-        name: "Dashboard",
-        href: "/admin",
-        icon: LayoutDashboard,
+        name: "Products",
+        href: "/admin/products",
+        icon: Package,
         ready: true,
       },
     ],
@@ -54,8 +52,18 @@ const navigation = [
     label: "Administration",
     items: [
       { name: "Settings", href: "/admin/settings", icon: Settings },
-      { name: "Admin Users", href: "/admin/users", icon: Users, superOnly: true },
-      { name: "Activity Logs", href: "/admin/activity", icon: History, superOnly: true },
+      {
+        name: "Admin Users",
+        href: "/admin/users",
+        icon: Users,
+        superOnly: true,
+      },
+      {
+        name: "Activity Logs",
+        href: "/admin/activity",
+        icon: History,
+        superOnly: true,
+      },
     ],
   },
 ];
@@ -69,10 +77,7 @@ interface AdminShellProps {
   };
 }
 
-export default function AdminShell({
-  children,
-  admin,
-}: AdminShellProps) {
+export default function AdminShell({ children, admin }: AdminShellProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -160,9 +165,11 @@ export default function AdminShell({
                       title={item.name}
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition
-                        ${active
-                          ? "bg-[#203164] text-white"
-                          : "text-slate-300 hover:bg-white/10"}
+                        ${
+                          active
+                            ? "bg-[#203164] text-white"
+                            : "text-slate-300 hover:bg-white/10"
+                        }
                         ${collapsed ? "lg:justify-center" : ""}`}
                     >
                       {content}
@@ -193,9 +200,7 @@ export default function AdminShell({
                 ${collapsed ? "lg:justify-center" : ""}`}
             >
               <LogOut size={19} />
-              <span className={collapsed ? "lg:hidden" : ""}>
-                Sign Out
-              </span>
+              <span className={collapsed ? "lg:hidden" : ""}>Sign Out</span>
             </button>
           </form>
         </div>
@@ -261,11 +266,8 @@ export default function AdminShell({
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 lg:p-8">
-          {children}
-        </main>
+        <main className="p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );
 }
-    
