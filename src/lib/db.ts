@@ -2,17 +2,24 @@ import "server-only";
 
 import mysql from "mysql2/promise";
 
-const databaseUrl = new URL(process.env.DATABASE_URL!);
+let pool: mysql.Pool | undefined;
 
-databaseUrl.searchParams.delete("sslaccept");
+export function getDb(): mysql.Pool {
+  if (pool) {
+    return pool;
+  }
 
-const globalForDb = globalThis as unknown as {
-  mysqlPool: mysql.Pool | undefined;
-};
+  const connectionString = process.env.DATABASE_URL;
 
-export const db =
-  globalForDb.mysqlPool ??
-  mysql.createPool({
+  if (!connectionString) {
+    throw new Error("DATABASE_URL is not configured.");
+  }
+
+  const databaseUrl = new URL(connectionString);
+
+  databaseUrl.searchParams.delete("sslaccept");
+
+  pool = mysql.createPool({
     uri: databaseUrl.toString(),
     ssl: {
       rejectUnauthorized: true,
@@ -24,6 +31,5 @@ export const db =
     enableKeepAlive: true,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.mysqlPool = db;
+  return pool;
 }
