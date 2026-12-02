@@ -11,6 +11,10 @@ export const securityConfig = {
   },
 
   session: {
+    cookieName: "cti_admin_session",
     maxAge: 8 * 60 * 60,
+    idleTimeoutMs: 15 * 60 * 1000,
+    warningBeforeMs: 60 * 1000,
+    activitySyncMs: 30 * 1000,
   },
 } as const;

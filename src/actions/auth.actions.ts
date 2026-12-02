@@ -1,9 +1,14 @@
 "use server";
 
-import { AuthError } from "next-auth";
+import { redirect } from "next/navigation";
 
-import { signIn, signOut } from "@/auth";
 import { loginSchema } from "@/lib/validations/auth";
+import { verifyAdminCredentials } from "@/lib/security/admin-login";
+import {
+  createSession,
+  destroySession,
+  refreshSessionActivity,
+} from "@/lib/session";
 
 export type LoginState = {
   error: string | null;
@@ -11,7 +16,7 @@ export type LoginState = {
 
 export async function loginAction(
   _previousState: LoginState,
-  formData: FormData
+  formData: FormData,
 ): Promise<LoginState> {
   const result = loginSchema.safeParse({
     email: formData.get("email"),
@@ -25,29 +30,34 @@ export async function loginAction(
   }
 
   try {
-    await signIn("credentials", {
-      email: result.data.email,
-      password: result.data.password,
-      redirectTo: "/admin",
-    });
+    const adminId = await verifyAdminCredentials(
+      result.data.email,
+      result.data.password,
+    );
 
-    return { error: null };
-  } catch (error) {
-    if (error instanceof AuthError) {
+    if (!adminId) {
       return {
-        error:
-          error.type === "CredentialsSignin"
-            ? "Invalid email or password."
-            : "Unable to sign in. Please try again.",
+        error: "Invalid credentials or too many login attempts.",
       };
     }
 
-    throw error;
+    await createSession(adminId);
+  } catch (error) {
+    console.error("Admin authentication failed:", error);
+
+    return {
+      error: "Unable to sign in. Please try again.",
+    };
   }
+
+  redirect("/admin");
 }
 
 export async function logoutAction() {
-  await signOut({
-    redirectTo: "/admin/login",
-  });
+  await destroySession();
+
+  redirect("/admin/login");
+}
+export async function sessionActivityAction() {
+  return refreshSessionActivity();
 }

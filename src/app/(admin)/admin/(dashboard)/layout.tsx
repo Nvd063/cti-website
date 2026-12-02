@@ -1,7 +1,9 @@
+
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
 import { requireAdmin } from "@/lib/permissions";
+import SessionMonitor from "@/components/admin/auth/SessionMonitor";
 
 export const instant = false;
 
@@ -12,7 +14,12 @@ async function ProtectedContent({
 }) {
   await requireAdmin();
 
-  return <>{children}</>;
+  return (
+    <>
+      <SessionMonitor />
+      {children}
+    </>
+  );
 }
 
 export default function DashboardLayout({

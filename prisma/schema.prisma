@@ -496,3 +496,14 @@ model LoginAttempt {
   @@index([lockedUntil])
   @@index([updatedAt])
 }
+
+model AdminSession {
+  tokenHash      String   @id @db.Char(64)
+  adminId        String   @db.VarChar(191)
+  expiresAt      DateTime @db.DateTime(3)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+  lastActivityAt DateTime @default(now()) @db.DateTime(3)
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
