@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 
 export const categorySchema = z.object({
@@ -6,28 +5,15 @@ export const categorySchema = z.object({
 
   type: z.enum(["product", "blog"]),
 
-  name: z
-    .string()
-    .trim()
-    .min(2, "Enter a valid category name.")
-    .max(150),
+  name: z.string().trim().min(2, "Enter a valid category name.").max(150),
 
-  description: z
-    .string()
-    .trim()
-    .max(2000)
-    .default(""),
+  description: z.string().trim().max(2000).default(""),
 
-  status: z
-    .enum(["DRAFT", "PUBLISHED"])
-    .default("PUBLISHED"),
+  status: z.enum(["DRAFT", "PUBLISHED"]).default("PUBLISHED"),
 
-  sortOrder: z
-    .number()
-    .int()
-    .min(0)
-    .max(99999)
-    .default(0),
+  sortOrder: z.number().int().min(1).max(99999).default(1),
+
+  confirmShift: z.boolean().default(false),
 });
 
 export const deleteCategorySchema = z.object({
@@ -35,6 +21,4 @@ export const deleteCategorySchema = z.object({
   type: z.enum(["product", "blog"]),
 });
 
-export type CategoryInput = z.infer<
-  typeof categorySchema
->;
+export type CategoryInput = z.infer<typeof categorySchema>;

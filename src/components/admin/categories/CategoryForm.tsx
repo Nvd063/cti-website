@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -21,8 +20,7 @@ interface Props {
 const inputClass =
   "w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#203164] focus:ring-2 focus:ring-[#203164]/10";
 
-const labelClass =
-  "mb-2 block text-xs font-semibold text-slate-600";
+const labelClass = "mb-2 block text-xs font-semibold text-slate-600";
 
 export default function CategoryForm({
   type,
@@ -33,33 +31,41 @@ export default function CategoryForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleSubmit(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (pending) return;
 
     const form = new FormData(event.currentTarget);
 
+    const payload = {
+      id: category?.id,
+      type,
+      name: String(form.get("name") ?? ""),
+      description: String(form.get("description") ?? ""),
+      status: String(form.get("status") ?? "PUBLISHED"),
+      sortOrder: Number(form.get("sortOrder") ?? 1),
+      confirmShift: false,
+    };
+
     setPending(true);
     setError("");
 
     try {
-      const result = await saveCategoryAction({
-        id: category?.id,
-        type,
-        name: String(form.get("name") ?? ""),
-        description: String(
-          form.get("description") ?? ""
-        ),
-        status: String(
-          form.get("status") ?? "PUBLISHED"
-        ),
-        sortOrder: Number(
-          form.get("sortOrder") ?? 0
-        ),
-      });
+      let result = await saveCategoryAction(payload);
+
+      if (result.requiresConfirmation) {
+        const confirmed = window.confirm(result.message);
+
+        if (!confirmed) {
+          return;
+        }
+
+        result = await saveCategoryAction({
+          ...payload,
+          confirmShift: true,
+        });
+      }
 
       if (!result.success) {
         setError(result.message);
@@ -68,7 +74,7 @@ export default function CategoryForm({
 
       onSaved(result.message);
     } catch {
-      setError("Unable to save category.");
+      setError("Unable to save category. Please try again.");
     } finally {
       setPending(false);
     }
@@ -89,8 +95,7 @@ export default function CategoryForm({
               className="text-lg font-bold text-[#0b162c]"
             >
               {category ? "Edit" : "Add"}{" "}
-              {type === "product" ? "Product" : "Blog"}{" "}
-              Category
+              {type === "product" ? "Product" : "Blog"} Category
             </h2>
 
             <p className="mt-1 text-xs text-slate-500">
@@ -109,19 +114,11 @@ export default function CategoryForm({
           </button>
         </header>
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex min-h-0 flex-1 flex-col"
-        >
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <fieldset
-              disabled={pending}
-              className="min-w-0 space-y-5 p-5"
-            >
+            <fieldset disabled={pending} className="min-w-0 space-y-5 p-5">
               <label className="block">
-                <span className={labelClass}>
-                  Category Name *
-                </span>
+                <span className={labelClass}>Category Name *</span>
 
                 <input
                   name="name"
@@ -136,17 +133,13 @@ export default function CategoryForm({
 
               {type === "product" && (
                 <label className="block">
-                  <span className={labelClass}>
-                    Description — Optional
-                  </span>
+                  <span className={labelClass}>Description — Optional</span>
 
                   <textarea
                     name="description"
                     rows={3}
                     maxLength={2000}
-                    defaultValue={
-                      category?.description ?? ""
-                    }
+                    defaultValue={category?.description ?? ""}
                     placeholder="Brief category description"
                     className={inputClass}
                   />
@@ -156,50 +149,38 @@ export default function CategoryForm({
               <div className="grid gap-4 sm:grid-cols-2">
                 {type === "product" && (
                   <label>
-                    <span className={labelClass}>
-                      Status
-                    </span>
+                    <span className={labelClass}>Status</span>
 
                     <select
                       name="status"
-                      defaultValue={
-                        category?.status ?? "PUBLISHED"
-                      }
+                      defaultValue={category?.status ?? "PUBLISHED"}
                       className={inputClass}
                     >
-                      <option value="PUBLISHED">
-                        Published
-                      </option>
+                      <option value="PUBLISHED">Published</option>
 
-                      <option value="DRAFT">
-                        Draft
-                      </option>
+                      <option value="DRAFT">Draft</option>
                     </select>
                   </label>
                 )}
 
                 <label>
-                  <span className={labelClass}>
-                    Display Order
-                  </span>
+                  <span className={labelClass}>Display Order</span>
 
                   <input
                     type="number"
                     name="sortOrder"
-                    min="0"
+                    required
+                    min="1"
                     max="99999"
-                    defaultValue={
-                      category?.sortOrder ?? 0
-                    }
+                    defaultValue={category?.sortOrder ?? 1}
                     className={inputClass}
                   />
                 </label>
               </div>
 
-              <p className="rounded-lg bg-blue-50 p-3 text-xs leading-relaxed text-blue-700">
-                The category URL is generated
-                automatically. Lower display order
-                numbers appear first.
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                If this position is occupied, you will be asked before moving
+                existing categories.
               </p>
             </fieldset>
           </div>
@@ -230,10 +211,7 @@ export default function CategoryForm({
                 className="flex items-center justify-center gap-2 rounded-lg bg-[#203164] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {pending ? (
-                  <LoaderCircle
-                    size={17}
-                    className="animate-spin"
-                  />
+                  <LoaderCircle size={17} className="animate-spin" />
                 ) : (
                   <Save size={17} />
                 )}
