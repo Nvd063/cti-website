@@ -26,8 +26,19 @@ import {
 import { logoutAction } from "@/actions/auth.actions";
 
 const navigation = [
+  // {
+  //   label: "Overview",
+  //   items: [
+  //     {
+  //       name: "Products",
+  //       href: "/admin/products",
+  //       icon: Package,
+  //       ready: true,
+  //     },
+  //   ],
+  // },
   {
-    label: "Overview",
+    label: "Content Management",
     items: [
       {
         name: "Products",
@@ -35,13 +46,12 @@ const navigation = [
         icon: Package,
         ready: true,
       },
-    ],
-  },
-  {
-    label: "Content Management",
-    items: [
-      { name: "Products", href: "/admin/products", icon: Package },
-      { name: "Categories", href: "/admin/categories", icon: Layers },
+      {
+        name: "Categories",
+        href: "/admin/categories",
+        icon: Layers,
+        ready: true,
+      },
       { name: "Services", href: "/admin/services", icon: Wrench },
       { name: "Blog Posts", href: "/admin/blog", icon: Newspaper },
       { name: "Website Content", href: "/admin/content", icon: Globe },
