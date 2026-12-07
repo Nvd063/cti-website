@@ -440,22 +440,22 @@ export async function saveCategoryAction(
 // DELETE CATEGORY
 // ==========================================
 
+
 export async function deleteCategoryAction(
   input: unknown
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
 
-  const parsed =
-    deleteCategorySchema.safeParse(input);
+  const parsed = deleteCategorySchema.safeParse(input);
 
   if (!parsed.success) {
     return {
       success: false,
-      message: "Invalid category.",
+      message: "Invalid category information.",
     };
   }
 
-  const { id, type } = parsed.data;
+  const { id, type, targetCategoryId } = parsed.data;
 
   const table: CategoryTable =
     type === "product"
@@ -463,24 +463,26 @@ export async function deleteCategoryAction(
       : "BlogCategory";
 
   const childTable =
-    type === "product"
-      ? "Product"
-      : "BlogPost";
+    type === "product" ? "Product" : "BlogPost";
+
+  const itemLabel =
+    type === "product" ? "products" : "blog posts";
 
   const db = await getDb().getConnection();
+
+  let movedCount = 0;
 
   try {
     await db.beginTransaction();
 
-    // Lock categories before deletion.
+    // Lock categories before making changes.
 
     const orderedCategories =
       await getOrderedCategories(db, table);
 
-    const category =
-      orderedCategories.find(
-        (item) => item.id === id
-      );
+    const category = orderedCategories.find(
+      (item) => item.id === id
+    );
 
     if (!category) {
       await db.rollback();
@@ -491,7 +493,7 @@ export async function deleteCategoryAction(
       };
     }
 
-    // Prevent deletion of linked categories.
+    // Check linked products or blog posts.
 
     const [linked] =
       await db.execute<RowDataPacket[]>(
@@ -501,17 +503,93 @@ export async function deleteCategoryAction(
         [id]
       );
 
-    if (Number(linked[0]?.total ?? 0) > 0) {
-      await db.rollback();
+    const linkedCount = Number(
+      linked[0]?.total ?? 0
+    );
 
-      return {
-        success: false,
-        message:
-          "Move the linked products or blog posts to another category before deleting.",
-      };
+    let targetName = "";
+
+    // Transfer linked items before deletion.
+
+    if (linkedCount > 0) {
+      if (!targetCategoryId) {
+        await db.rollback();
+
+        return {
+          success: false,
+          requiresConfirmation: true,
+          message:
+            `This category contains ${linkedCount} ${itemLabel}. ` +
+            "Please select another category before deleting.",
+        };
+      }
+
+      if (targetCategoryId === id) {
+        await db.rollback();
+
+        return {
+          success: false,
+          message:
+            "Please select a different destination category.",
+        };
+      }
+
+      const targetCategory =
+        orderedCategories.find(
+          (item) => item.id === targetCategoryId
+        );
+
+      if (!targetCategory) {
+        await db.rollback();
+
+        return {
+          success: false,
+          message:
+            "Destination category no longer exists.",
+        };
+      }
+
+      targetName = targetCategory.name;
+
+      // Prevent published products from being
+      // moved into an unpublished category.
+
+      if (type === "product") {
+        const [targetRows] =
+          await db.execute<RowDataPacket[]>(
+            `SELECT status
+             FROM ProductCategory
+             WHERE id = ?
+             FOR UPDATE`,
+            [targetCategoryId]
+          );
+
+        if (
+          targetRows[0]?.status !== "PUBLISHED"
+        ) {
+          await db.rollback();
+
+          return {
+            success: false,
+            message:
+              "Please select a published destination category.",
+          };
+        }
+      }
+
+      const [transferResult] =
+        await db.execute<ResultSetHeader>(
+          `UPDATE ${childTable}
+           SET categoryId = ?,
+               updatedAt = NOW(3)
+           WHERE categoryId = ?`,
+          [targetCategoryId, id]
+        );
+
+      movedCount = transferResult.affectedRows;
     }
 
-    // Delete category.
+    // Delete the original category.
 
     const [result] =
       await db.execute<ResultSetHeader>(
@@ -525,11 +603,11 @@ export async function deleteCategoryAction(
 
       return {
         success: false,
-        message: "Category not found.",
+        message: "Category could not be deleted.",
       };
     }
 
-    // Automatically close gaps in ordering.
+    // Automatically adjust remaining display orders.
 
     const remainingCategories =
       orderedCategories.filter(
@@ -542,7 +620,12 @@ export async function deleteCategoryAction(
       remainingCategories
     );
 
-    // Record deletion activity.
+    // Record activity.
+
+    const description =
+      movedCount > 0
+        ? `Deleted category "${category.name}" and moved ${movedCount} ${itemLabel} to "${targetName}".`
+        : `Deleted category: ${category.name}`;
 
     await db.execute(
       `INSERT INTO ActivityLog (
@@ -562,7 +645,7 @@ export async function deleteCategoryAction(
         admin.id,
         table,
         id,
-        `Deleted category: ${category.name}`,
+        description,
       ]
     );
 
@@ -578,7 +661,7 @@ export async function deleteCategoryAction(
     return {
       success: false,
       message:
-        "Unable to delete category. It may still contain linked items.",
+        "Unable to transfer items and delete category. No changes were saved.",
     };
   } finally {
     db.release();
@@ -588,6 +671,10 @@ export async function deleteCategoryAction(
 
   return {
     success: true,
-    message: "Category deleted successfully.",
+    message:
+      movedCount > 0
+        ? `${movedCount} ${itemLabel} transferred and category deleted successfully.`
+        : "Category deleted successfully.",
   };
 }
+

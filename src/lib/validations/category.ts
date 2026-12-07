@@ -19,6 +19,7 @@ export const categorySchema = z.object({
 export const deleteCategorySchema = z.object({
   id: z.string().min(1).max(191),
   type: z.enum(["product", "blog"]),
+  targetCategoryId: z.string().trim().min(1).optional(),
 });
 
 export type CategoryInput = z.infer<typeof categorySchema>;
