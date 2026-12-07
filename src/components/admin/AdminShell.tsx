@@ -52,7 +52,12 @@ const navigation = [
         icon: Layers,
         ready: true,
       },
-      { name: "Services", href: "/admin/services", icon: Wrench },
+      {
+        name: "Services",
+        href: "/admin/services",
+        icon: Wrench,
+        ready: true,
+      },
       { name: "Blog Posts", href: "/admin/blog", icon: Newspaper },
       { name: "Website Content", href: "/admin/content", icon: Globe },
       { name: "Media Library", href: "/admin/media", icon: Images },
