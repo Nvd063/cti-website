@@ -45,18 +45,13 @@ export async function generateMetadata({
     };
   }
 
-  const title =
-    post.seoTitle ||
-    `${post.title} | CTI System & Solutions`;
+  const title = post.seoTitle || `${post.title} | CTI System & Solutions`;
 
-  const description =
-    post.seoDescription || post.excerpt;
+  const description = post.seoDescription || post.excerpt;
 
-  const articleUrl =
-    `${SITE_URL}/blog/${post.slug}`;
+  const articleUrl = `${SITE_URL}/blog/${post.slug}`;
 
-  const imageUrl =
-    new URL(post.image, SITE_URL).toString();
+  const imageUrl = new URL(post.image, SITE_URL).toString();
 
   return {
     title,
@@ -76,13 +71,9 @@ export async function generateMetadata({
 
       type: "article",
 
-      publishedTime: new Date(
-        post.publishedAt
-      ).toISOString(),
+      publishedTime: new Date(post.publishedAt).toISOString(),
 
-      modifiedTime: new Date(
-        post.updatedAt
-      ).toISOString(),
+      modifiedTime: new Date(post.updatedAt).toISOString(),
 
       authors: [post.author.name],
 
@@ -103,9 +94,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function BlogArticlePage({
-  params,
-}: BlogPageProps) {
+export default async function BlogArticlePage({ params }: BlogPageProps) {
   const { slug } = await params;
 
   const post = await getBlogPostBySlug(slug);
@@ -114,10 +103,7 @@ export default async function BlogArticlePage({
     notFound();
   }
 
-  const relatedPosts = await getRelatedBlogPosts(
-    post.slug,
-    post.categoryId
-  );
+  const relatedPosts = await getRelatedBlogPosts(post.slug, 3);
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -128,18 +114,11 @@ export default async function BlogArticlePage({
 
     description: post.excerpt,
 
-    image: new URL(
-      post.image,
-      SITE_URL
-    ).toString(),
+    image: new URL(post.image, SITE_URL).toString(),
 
-    datePublished: new Date(
-      post.publishedAt
-    ).toISOString(),
+    datePublished: new Date(post.publishedAt).toISOString(),
 
-    dateModified: new Date(
-      post.updatedAt
-    ).toISOString(),
+    dateModified: new Date(post.updatedAt).toISOString(),
 
     author: {
       "@type": "Organization",
@@ -165,13 +144,10 @@ export default async function BlogArticlePage({
 
   return (
     <main>
-
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
-            structuredData
-          ).replace(/</g, "\\u003c"),
+          __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
         }}
       />
 
@@ -180,7 +156,6 @@ export default async function BlogArticlePage({
       <RelatedPosts posts={relatedPosts} />
 
       <BlogCTA />
-
     </main>
   );
 }
