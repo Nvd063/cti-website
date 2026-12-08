@@ -58,7 +58,12 @@ const navigation = [
         icon: Wrench,
         ready: true,
       },
-      { name: "Blog Posts", href: "/admin/blog", icon: Newspaper },
+      {
+        name: "Blog Posts",
+        href: "/admin/blog",
+        icon: Newspaper,
+        ready: true,
+      },
       { name: "Website Content", href: "/admin/content", icon: Globe },
       { name: "Media Library", href: "/admin/media", icon: Images },
     ],

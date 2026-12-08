@@ -1,126 +1,299 @@
+
 import "server-only";
 
-import { cacheLife } from "next/cache";
+import type { RowDataPacket } from "mysql2/promise";
 
 import {
-  blogPosts,
-  blogCategories,
-} from "@/data/blogs";
+  cacheLife,
+  cacheTag,
+} from "next/cache";
+
+import { getDb } from "@/lib/db";
 
 import type {
-  BlogPost,
   BlogCategory,
+  BlogContentBlock,
   PublicBlogPost,
 } from "@/types/blog";
 
-function calculateReadingTime(post: BlogPost): number {
-  const content = post.content
-    .map((block) =>
-      [
-        block.text || "",
-        ...(block.items || []),
-      ].join(" ")
-    )
+interface CategoryRow
+  extends RowDataPacket,
+    BlogCategory {}
+
+interface BlogRow extends RowDataPacket {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+
+  content: unknown;
+
+  image: string;
+  imageAlt: string;
+
+  categoryId: string;
+  categoryName: string;
+  categorySlug: string;
+  categorySortOrder: number;
+
+  authorName: string;
+  authorDesignation: string | null;
+  authorImage: string | null;
+
+  tags: unknown;
+
+  featured: number;
+  status: "PUBLISHED";
+
+  publishedAt: Date | string;
+  updatedAt: Date | string;
+
+  sortOrder: number;
+
+  seoTitle: string | null;
+  seoDescription: string | null;
+}
+
+function parseArray<T>(value: unknown): T[] {
+  if (Array.isArray(value)) {
+    return value as T[];
+  }
+
+  if (typeof value === "string") {
+    const parsed: unknown = JSON.parse(value);
+
+    if (Array.isArray(parsed)) {
+      return parsed as T[];
+    }
+  }
+
+  throw new Error("Invalid blog JSON data.");
+}
+
+function calculateReadingTime(
+  content: BlogContentBlock[]
+) {
+  const text = content
+    .map((block) => {
+      if (block.type === "list") {
+        return block.items?.join(" ") ?? "";
+      }
+
+      return block.text ?? "";
+    })
     .join(" ");
 
-  const wordCount = content
+  const words = text
     .trim()
     .split(/\s+/)
     .filter(Boolean).length;
 
-  return Math.max(1, Math.ceil(wordCount / 200));
-}
-
-function toPublicPost(
-  post: BlogPost
-): PublicBlogPost | null {
-  const category = blogCategories.find(
-    (item) => item.id === post.categoryId
-  );
-
-  if (!category) return null;
-
-  return {
-    ...post,
-    category,
-    readingTime: calculateReadingTime(post),
-  };
-}
-
-export async function getBlogCategories(): Promise<
-  BlogCategory[]
-> {
-  return [...blogCategories].sort(
-    (a, b) => a.sortOrder - b.sortOrder
+  return Math.max(
+    1,
+    Math.ceil(words / 200)
   );
 }
 
-export async function getAllBlogPosts(): Promise<
-  PublicBlogPost[]
-> {
+export async function getBlogCategories(): Promise<BlogCategory[]> {
   "use cache";
 
-  cacheLife("minutes");
+  cacheLife({
+    stale: 60,
+    revalidate: 60,
+    expire: 3600,
+  });
 
-  const currentTime = Date.now();
+  cacheTag("public-blogs");
 
-  return blogPosts
-    .filter(
-      (post) =>
-        post.status === "PUBLISHED" &&
-        new Date(post.publishedAt).getTime() <= currentTime
-    )
-    .map(toPublicPost)
-    .filter(
-      (post): post is PublicBlogPost => post !== null
-    )
-    .sort(
-      (a, b) =>
-        new Date(b.publishedAt).getTime() -
-        new Date(a.publishedAt).getTime()
-    );
+  const [rows] =
+    await getDb().execute<CategoryRow[]>(`
+      SELECT id, name, slug, sortOrder
+      FROM BlogCategory
+      ORDER BY sortOrder ASC, name ASC
+    `);
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    sortOrder: Number(row.sortOrder),
+  }));
 }
 
-export async function getFeaturedBlogPosts(): Promise<
-  PublicBlogPost[]
-> {
+export async function getAllBlogPosts(): Promise<PublicBlogPost[]> {
+  "use cache";
+
+  cacheLife({
+    stale: 60,
+    revalidate: 60,
+    expire: 3600,
+  });
+
+  cacheTag("public-blogs");
+
+  const [rows] =
+    await getDb().execute<BlogRow[]>(`
+      SELECT
+        b.id,
+        b.title,
+        b.slug,
+        b.excerpt,
+        b.content,
+        b.image,
+        b.imageAlt,
+        b.categoryId,
+        b.authorName,
+        b.authorDesignation,
+        b.authorImage,
+        b.tags,
+        b.featured,
+        b.status,
+        b.publishedAt,
+        b.updatedAt,
+        b.sortOrder,
+        b.seoTitle,
+        b.seoDescription,
+
+        c.name AS categoryName,
+        c.slug AS categorySlug,
+        c.sortOrder AS categorySortOrder
+
+      FROM BlogPost b
+
+      INNER JOIN BlogCategory c
+        ON c.id = b.categoryId
+
+      WHERE b.status = 'PUBLISHED'
+        AND b.publishedAt IS NOT NULL
+        AND b.publishedAt <= NOW(3)
+
+      ORDER BY
+        b.sortOrder ASC,
+        b.publishedAt DESC,
+        b.id ASC
+    `);
+
+  return rows.map((row) => {
+    const content =
+      parseArray<BlogContentBlock>(row.content);
+
+    return {
+      id: row.id,
+      title: row.title,
+      slug: row.slug,
+      excerpt: row.excerpt,
+
+      content,
+
+      image: row.image,
+      imageAlt: row.imageAlt,
+
+      categoryId: row.categoryId,
+
+      category: {
+        id: row.categoryId,
+        name: row.categoryName,
+        slug: row.categorySlug,
+        sortOrder: Number(row.categorySortOrder),
+      },
+
+      author: {
+        name: row.authorName,
+        designation:
+          row.authorDesignation ?? undefined,
+        image: row.authorImage ?? undefined,
+      },
+
+      tags: parseArray<string>(row.tags),
+
+      featured: Boolean(row.featured),
+
+      status: row.status,
+
+      publishedAt:
+        new Date(row.publishedAt).toISOString(),
+
+      updatedAt:
+        new Date(row.updatedAt).toISOString(),
+
+      sortOrder: Number(row.sortOrder),
+
+      seoTitle: row.seoTitle ?? undefined,
+      seoDescription:
+        row.seoDescription ?? undefined,
+
+      readingTime: calculateReadingTime(content),
+    };
+  });
+}
+
+export async function getBlogPosts() {
+  return getAllBlogPosts();
+}
+
+export async function getFeaturedBlogPosts(
+  limit = 3
+) {
   const posts = await getAllBlogPosts();
 
   return posts
     .filter((post) => post.featured)
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .slice(0, 3);
+    .slice(0, limit);
 }
 
 export async function getBlogPostBySlug(
   slug: string
-): Promise<PublicBlogPost | null> {
+) {
   const posts = await getAllBlogPosts();
 
-  return posts.find((post) => post.slug === slug) || null;
+  return posts.find(
+    (post) => post.slug === slug
+  );
+}
+
+export async function getBlogBySlug(
+  slug: string
+) {
+  return getBlogPostBySlug(slug);
+}
+
+export async function getBlogSlugs() {
+  const posts = await getAllBlogPosts();
+
+  return posts.map((post) => post.slug);
+}
+
+export async function getBlogsByCategory(
+  categorySlug: string
+) {
+  const posts = await getAllBlogPosts();
+
+  return posts.filter(
+    (post) =>
+      post.category.slug === categorySlug
+  );
 }
 
 export async function getRelatedBlogPosts(
   slug: string,
-  categoryId: string,
   limit = 3
-): Promise<PublicBlogPost[]> {
+) {
   const posts = await getAllBlogPosts();
 
-  const available = posts.filter(
-    (post) => post.slug !== slug
+  const current = posts.find(
+    (post) => post.slug === slug
   );
 
-  const sameCategory = available.filter(
-    (post) => post.categoryId === categoryId
-  );
+  return posts
+    .filter((post) => post.slug !== slug)
+    .sort((a, b) => {
+      const aRelated =
+        a.categoryId === current?.categoryId ? 1 : 0;
 
-  const otherCategories = available.filter(
-    (post) => post.categoryId !== categoryId
-  );
+      const bRelated =
+        b.categoryId === current?.categoryId ? 1 : 0;
 
-  return [
-    ...sameCategory,
-    ...otherCategories,
-  ].slice(0, limit);
+      return bRelated - aRelated;
+    })
+    .slice(0, limit);
 }

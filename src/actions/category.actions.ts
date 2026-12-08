@@ -1,8 +1,7 @@
-
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 
 import type {
   RowDataPacket,
@@ -30,9 +29,7 @@ interface CategoryOrderRow extends RowDataPacket {
   sortOrder: number;
 }
 
-type CategoryTable =
-  | "ProductCategory"
-  | "BlogCategory";
+type CategoryTable = "ProductCategory" | "BlogCategory";
 
 // ==========================================
 // SLUG GENERATION
@@ -60,18 +57,15 @@ function refreshCategories() {
   revalidatePath("/admin");
   revalidatePath("/store");
   revalidatePath("/blog");
+  updateTag("public-blogs");
 }
 
 // ==========================================
 // GET AND LOCK CATEGORY ORDER
 // ==========================================
 
-async function getOrderedCategories(
-  db: PoolConnection,
-  table: CategoryTable
-) {
-  const [categories] =
-    await db.execute<CategoryOrderRow[]>(`
+async function getOrderedCategories(db: PoolConnection, table: CategoryTable) {
+  const [categories] = await db.execute<CategoryOrderRow[]>(`
       SELECT id, name, sortOrder
       FROM ${table}
       ORDER BY sortOrder ASC, name ASC, id ASC
@@ -89,7 +83,7 @@ async function normalizeCategoryOrder(
   db: PoolConnection,
   table: CategoryTable,
   categories: CategoryOrderRow[],
-  skipId?: string
+  skipId?: string,
 ) {
   for (let index = 0; index < categories.length; index++) {
     const category = categories[index];
@@ -109,7 +103,7 @@ async function normalizeCategoryOrder(
        SET sortOrder = ?,
            updatedAt = NOW(3)
        WHERE id = ?`,
-      [nextOrder, category.id]
+      [nextOrder, category.id],
     );
   }
 }
@@ -119,7 +113,7 @@ async function normalizeCategoryOrder(
 // ==========================================
 
 export async function saveCategoryAction(
-  input: unknown
+  input: unknown,
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
 
@@ -129,17 +123,14 @@ export async function saveCategoryAction(
     return {
       success: false,
       message:
-        parsed.error.issues[0]?.message ||
-        "Invalid category information.",
+        parsed.error.issues[0]?.message || "Invalid category information.",
     };
   }
 
   const data = parsed.data;
 
   const table: CategoryTable =
-    data.type === "product"
-      ? "ProductCategory"
-      : "BlogCategory";
+    data.type === "product" ? "ProductCategory" : "BlogCategory";
 
   const db = await getDb().getConnection();
 
@@ -150,13 +141,11 @@ export async function saveCategoryAction(
 
     // Lock existing categories before modifying order.
 
-    const orderedCategories =
-      await getOrderedCategories(db, table);
+    const orderedCategories = await getOrderedCategories(db, table);
 
-    const currentCategory =
-      orderedCategories.find(
-        (category) => category.id === id
-      );
+    const currentCategory = orderedCategories.find(
+      (category) => category.id === id,
+    );
 
     // Verify existing category during editing.
 
@@ -171,23 +160,21 @@ export async function saveCategoryAction(
 
     // Prevent duplicate category names.
 
-    const [duplicate] =
-      await db.execute<RowDataPacket[]>(
-        `SELECT id
+    const [duplicate] = await db.execute<RowDataPacket[]>(
+      `SELECT id
          FROM ${table}
          WHERE name = ?
          AND id <> ?
          LIMIT 1`,
-        [data.name, id]
-      );
+      [data.name, id],
+    );
 
     if (duplicate.length > 0) {
       await db.rollback();
 
       return {
         success: false,
-        message:
-          "A category with this name already exists.",
+        message: "A category with this name already exists.",
       };
     }
 
@@ -195,46 +182,32 @@ export async function saveCategoryAction(
     // AUTOMATIC ORDER SHIFTING
     // ======================================
 
-    const otherCategories =
-      orderedCategories.filter(
-        (category) => category.id !== id
-      );
+    const otherCategories = orderedCategories.filter(
+      (category) => category.id !== id,
+    );
 
     // Prevent invalid positions beyond the list.
 
     const targetOrder = Math.max(
       1,
-      Math.min(
-        data.sortOrder,
-        otherCategories.length + 1
-      )
+      Math.min(data.sortOrder, otherCategories.length + 1),
     );
 
     const orderChanged =
-      !currentCategory ||
-      Number(currentCategory.sortOrder) !==
-        targetOrder;
+      !currentCategory || Number(currentCategory.sortOrder) !== targetOrder;
 
-    const occupiedCategories =
-      otherCategories.filter(
-        (category) =>
-          Number(category.sortOrder) ===
-          targetOrder
-      );
+    const occupiedCategories = otherCategories.filter(
+      (category) => Number(category.sortOrder) === targetOrder,
+    );
 
     // Ask for confirmation before shifting.
 
-    if (
-      orderChanged &&
-      occupiedCategories.length > 0 &&
-      !data.confirmShift
-    ) {
+    if (orderChanged && occupiedCategories.length > 0 && !data.confirmShift) {
       await db.rollback();
 
-      const occupiedNames =
-        occupiedCategories
-          .map((category) => category.name)
-          .join(", ");
+      const occupiedNames = occupiedCategories
+        .map((category) => category.name)
+        .join(", ");
 
       return {
         success: false,
@@ -257,12 +230,7 @@ export async function saveCategoryAction(
 
     // Update affected categories.
 
-    await normalizeCategoryOrder(
-      db,
-      table,
-      finalOrder,
-      id
-    );
+    await normalizeCategoryOrder(db, table, finalOrder, id);
 
     // ======================================
     // UPDATE EXISTING CATEGORY
@@ -278,13 +246,7 @@ export async function saveCategoryAction(
                sortOrder = ?,
                updatedAt = NOW(3)
            WHERE id = ?`,
-          [
-            data.name,
-            data.description || null,
-            data.status,
-            targetOrder,
-            id,
-          ]
+          [data.name, data.description || null, data.status, targetOrder, id],
         );
       } else {
         await db.execute(
@@ -293,11 +255,7 @@ export async function saveCategoryAction(
                sortOrder = ?,
                updatedAt = NOW(3)
            WHERE id = ?`,
-          [
-            data.name,
-            targetOrder,
-            id,
-          ]
+          [data.name, targetOrder, id],
         );
       }
     }
@@ -305,10 +263,8 @@ export async function saveCategoryAction(
     // ======================================
     // CREATE NEW CATEGORY
     // ======================================
-
     else {
-      const base =
-        slugify(data.name) || "category";
+      const base = slugify(data.name) || "category";
 
       let slug = base;
       let suffix = 2;
@@ -316,14 +272,13 @@ export async function saveCategoryAction(
       // Generate a unique slug automatically.
 
       while (true) {
-        const [rows] =
-          await db.execute<RowDataPacket[]>(
-            `SELECT id
+        const [rows] = await db.execute<RowDataPacket[]>(
+          `SELECT id
              FROM ${table}
              WHERE slug = ?
              LIMIT 1`,
-            [slug]
-          );
+          [slug],
+        );
 
         if (!rows.length) {
           break;
@@ -355,7 +310,7 @@ export async function saveCategoryAction(
             data.description || null,
             data.status,
             targetOrder,
-          ]
+          ],
         );
       } else {
         await db.execute(
@@ -371,12 +326,7 @@ export async function saveCategoryAction(
             ?, ?, ?, ?,
             NOW(3), NOW(3)
           )`,
-          [
-            id,
-            data.name,
-            slug,
-            targetOrder,
-          ]
+          [id, data.name, slug, targetOrder],
         );
       }
     }
@@ -405,22 +355,18 @@ export async function saveCategoryAction(
         `${
           data.id ? "Updated" : "Created"
         } category: ${data.name} at position ${targetOrder}`,
-      ]
+      ],
     );
 
     await db.commit();
   } catch (error) {
     await db.rollback();
 
-    console.error(
-      "Category save failed:",
-      error
-    );
+    console.error("Category save failed:", error);
 
     return {
       success: false,
-      message:
-        "Unable to save category. Please try again.",
+      message: "Unable to save category. Please try again.",
     };
   } finally {
     db.release();
@@ -440,9 +386,8 @@ export async function saveCategoryAction(
 // DELETE CATEGORY
 // ==========================================
 
-
 export async function deleteCategoryAction(
-  input: unknown
+  input: unknown,
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
 
@@ -458,15 +403,11 @@ export async function deleteCategoryAction(
   const { id, type, targetCategoryId } = parsed.data;
 
   const table: CategoryTable =
-    type === "product"
-      ? "ProductCategory"
-      : "BlogCategory";
+    type === "product" ? "ProductCategory" : "BlogCategory";
 
-  const childTable =
-    type === "product" ? "Product" : "BlogPost";
+  const childTable = type === "product" ? "Product" : "BlogPost";
 
-  const itemLabel =
-    type === "product" ? "products" : "blog posts";
+  const itemLabel = type === "product" ? "products" : "blog posts";
 
   const db = await getDb().getConnection();
 
@@ -477,12 +418,9 @@ export async function deleteCategoryAction(
 
     // Lock categories before making changes.
 
-    const orderedCategories =
-      await getOrderedCategories(db, table);
+    const orderedCategories = await getOrderedCategories(db, table);
 
-    const category = orderedCategories.find(
-      (item) => item.id === id
-    );
+    const category = orderedCategories.find((item) => item.id === id);
 
     if (!category) {
       await db.rollback();
@@ -495,17 +433,14 @@ export async function deleteCategoryAction(
 
     // Check linked products or blog posts.
 
-    const [linked] =
-      await db.execute<RowDataPacket[]>(
-        `SELECT COUNT(*) AS total
+    const [linked] = await db.execute<RowDataPacket[]>(
+      `SELECT COUNT(*) AS total
          FROM ${childTable}
          WHERE categoryId = ?`,
-        [id]
-      );
-
-    const linkedCount = Number(
-      linked[0]?.total ?? 0
+      [id],
     );
+
+    const linkedCount = Number(linked[0]?.total ?? 0);
 
     let targetName = "";
 
@@ -529,23 +464,20 @@ export async function deleteCategoryAction(
 
         return {
           success: false,
-          message:
-            "Please select a different destination category.",
+          message: "Please select a different destination category.",
         };
       }
 
-      const targetCategory =
-        orderedCategories.find(
-          (item) => item.id === targetCategoryId
-        );
+      const targetCategory = orderedCategories.find(
+        (item) => item.id === targetCategoryId,
+      );
 
       if (!targetCategory) {
         await db.rollback();
 
         return {
           success: false,
-          message:
-            "Destination category no longer exists.",
+          message: "Destination category no longer exists.",
         };
       }
 
@@ -555,48 +487,42 @@ export async function deleteCategoryAction(
       // moved into an unpublished category.
 
       if (type === "product") {
-        const [targetRows] =
-          await db.execute<RowDataPacket[]>(
-            `SELECT status
+        const [targetRows] = await db.execute<RowDataPacket[]>(
+          `SELECT status
              FROM ProductCategory
              WHERE id = ?
              FOR UPDATE`,
-            [targetCategoryId]
-          );
+          [targetCategoryId],
+        );
 
-        if (
-          targetRows[0]?.status !== "PUBLISHED"
-        ) {
+        if (targetRows[0]?.status !== "PUBLISHED") {
           await db.rollback();
 
           return {
             success: false,
-            message:
-              "Please select a published destination category.",
+            message: "Please select a published destination category.",
           };
         }
       }
 
-      const [transferResult] =
-        await db.execute<ResultSetHeader>(
-          `UPDATE ${childTable}
+      const [transferResult] = await db.execute<ResultSetHeader>(
+        `UPDATE ${childTable}
            SET categoryId = ?,
                updatedAt = NOW(3)
            WHERE categoryId = ?`,
-          [targetCategoryId, id]
-        );
+        [targetCategoryId, id],
+      );
 
       movedCount = transferResult.affectedRows;
     }
 
     // Delete the original category.
 
-    const [result] =
-      await db.execute<ResultSetHeader>(
-        `DELETE FROM ${table}
+    const [result] = await db.execute<ResultSetHeader>(
+      `DELETE FROM ${table}
          WHERE id = ?`,
-        [id]
-      );
+      [id],
+    );
 
     if (!result.affectedRows) {
       await db.rollback();
@@ -609,16 +535,11 @@ export async function deleteCategoryAction(
 
     // Automatically adjust remaining display orders.
 
-    const remainingCategories =
-      orderedCategories.filter(
-        (item) => item.id !== id
-      );
-
-    await normalizeCategoryOrder(
-      db,
-      table,
-      remainingCategories
+    const remainingCategories = orderedCategories.filter(
+      (item) => item.id !== id,
     );
+
+    await normalizeCategoryOrder(db, table, remainingCategories);
 
     // Record activity.
 
@@ -640,23 +561,14 @@ export async function deleteCategoryAction(
       VALUES (
         ?, ?, 'DELETE', ?, ?, ?, NOW(3)
       )`,
-      [
-        randomUUID(),
-        admin.id,
-        table,
-        id,
-        description,
-      ]
+      [randomUUID(), admin.id, table, id, description],
     );
 
     await db.commit();
   } catch (error) {
     await db.rollback();
 
-    console.error(
-      "Category deletion failed:",
-      error
-    );
+    console.error("Category deletion failed:", error);
 
     return {
       success: false,
@@ -677,4 +589,3 @@ export async function deleteCategoryAction(
         : "Category deleted successfully.",
   };
 }
-
