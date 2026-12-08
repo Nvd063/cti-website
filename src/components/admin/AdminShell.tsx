@@ -64,7 +64,12 @@ const navigation = [
         icon: Newspaper,
         ready: true,
       },
-      { name: "Website Content", href: "/admin/content", icon: Globe },
+      {
+        name: "Website Content",
+        href: "/admin/content",
+        icon: Globe,
+        ready: true,
+      },
       { name: "Media Library", href: "/admin/media", icon: Images },
     ],
   },
