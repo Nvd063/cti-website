@@ -89,8 +89,9 @@ const navigation = [
       },
       {
         name: "Activity Logs",
-        href: "/admin/activity",
+        href: "/admin/activity-logs",
         icon: History,
+        ready: true,
         superOnly: true,
       },
     ],
