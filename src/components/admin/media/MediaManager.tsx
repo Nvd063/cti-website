@@ -19,18 +19,16 @@ import {
   AlertCircle,
   ExternalLink,
   Save,
+  ShieldCheck,
+  FolderOpen,
+  UploadCloud,
 } from "lucide-react";
 
 import ImageUploader from "./ImageUploader";
 
-import {
-  updateMediaAction,
-  deleteMediaAction,
-} from "@/actions/media.actions";
+import { updateMediaAction, deleteMediaAction } from "@/actions/media.actions";
 
-import type {
-  MediaRecord,
-} from "@/services/admin/media.service";
+import type { MediaRecord } from "@/services/admin/media.service";
 
 interface Props {
   media: MediaRecord[];
@@ -51,29 +49,40 @@ function formatSize(bytes: number) {
 const inputClass =
   "w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-[#203164]";
 
-export default function MediaManager({
-  media,
-}: Props) {
+export default function MediaManager({ media }: Props) {
   const router = useRouter();
 
   const [search, setSearch] = useState("");
+  const [dimensions, setDimensions] = useState<Record<string, { width: number; height: number }>>({});
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  function recordDimensions(item: MediaRecord, image: HTMLImageElement) {
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (!width || !height) return;
+    setDimensions(current => current[item.id]?.width === width && current[item.id]?.height === height ? current : { ...current, [item.id]: { width, height } });
+  }
+
+  function displayDimensions(item: MediaRecord) {
+    const width = dimensions[item.id]?.width ?? item.width;
+    const height = dimensions[item.id]?.height ?? item.height;
+    return width && height ? `${width} × ${height}` : "Dimensions unavailable";
+  }
+
+  function markFailed(item: MediaRecord) {
+    setFailedImages(current => ({ ...current, [item.id]: true }));
+  }
   const [folder, setFolder] = useState("all");
   const [sort, setSort] = useState("newest");
 
-  const [uploadOpen, setUploadOpen] =
-    useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
-  const [uploadValue, setUploadValue] =
-    useState("");
+  const [uploadValue, setUploadValue] = useState("");
 
-  const [uploading, setUploading] =
-    useState(false);
+  const [uploading, setUploading] = useState(false);
 
-  const [selected, setSelected] =
-    useState<MediaRecord | null>(null);
+  const [selected, setSelected] = useState<MediaRecord | null>(null);
 
-  const [deleting, setDeleting] =
-    useState<MediaRecord | null>(null);
+  const [deleting, setDeleting] = useState<MediaRecord | null>(null);
 
   const [alt, setAlt] = useState("");
   const [pending, setPending] = useState(false);
@@ -84,25 +93,27 @@ export default function MediaManager({
     message: string;
   } | null>(null);
 
+  const [source, setSource] = useState<"all" | "static" | "uploaded">("all");
+
   const folders = useMemo(
     () =>
       Array.from(
         new Set(
           media
             .map((item) => item.folder)
-            .filter(
-              (value): value is string =>
-                Boolean(value)
-            )
-        )
+            .filter((value): value is string => Boolean(value)),
+        ),
       ).sort(),
-    [media]
+    [media],
   );
 
-  const totalSize = media.reduce(
-    (total, item) => total + item.size,
-    0
-  );
+  const totalSize = media.reduce((total, item) => total + item.size, 0);
+
+  const staticCount = media.filter((item) => item.source === "static").length;
+
+  const uploadedCount = media.filter(
+    (item) => item.source === "uploaded",
+  ).length;
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -113,23 +124,21 @@ export default function MediaManager({
         item.originalName,
         item.alt ?? "",
         item.mimeType,
-      ].some((value) =>
-        value.toLowerCase().includes(query)
-      );
+        item.folder ?? "",
+      ].some((value) => value.toLowerCase().includes(query));
 
-      const matchesFolder =
-        folder === "all" ||
-        item.folder === folder;
+      const matchesFolder = folder === "all" || item.folder === folder;
 
-      return matchesSearch && matchesFolder;
+      const matchesSource = source === "all" || item.source === source;
+
+      return matchesSearch && matchesFolder && matchesSource;
     });
 
     return items.sort((a, b) => {
       switch (sort) {
         case "oldest":
           return (
-            new Date(a.createdAt).getTime() -
-            new Date(b.createdAt).getTime()
+            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
           );
 
         case "largest":
@@ -139,18 +148,15 @@ export default function MediaManager({
           return a.size - b.size;
 
         case "name":
-          return a.originalName.localeCompare(
-            b.originalName
-          );
+          return a.originalName.localeCompare(b.originalName);
 
         default:
           return (
-            new Date(b.createdAt).getTime() -
-            new Date(a.createdAt).getTime()
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
           );
       }
     });
-  }, [media, search, folder, sort]);
+  }, [media, search, folder, sort, source]);
 
   function openDetails(item: MediaRecord) {
     setSelected(item);
@@ -159,20 +165,25 @@ export default function MediaManager({
   }
 
   function openDelete(item: MediaRecord) {
+    if (item.protected) {
+      setNotice({
+        success: false,
+        message:
+          "This is a protected website asset and cannot be deleted from the Media Library.",
+      });
+
+      return;
+    }
+
     setDeleting(item);
     setModalError("");
   }
 
   async function copyUrl(url: string) {
     try {
-      const absoluteUrl = new URL(
-        url,
-        window.location.origin
-      ).href;
+      const absoluteUrl = new URL(url, window.location.origin).href;
 
-      await navigator.clipboard.writeText(
-        absoluteUrl
-      );
+      await navigator.clipboard.writeText(absoluteUrl);
 
       setNotice({
         success: true,
@@ -190,7 +201,7 @@ export default function MediaManager({
     try {
       const response = await fetch(item.url);
 
-      if (!response.ok) {
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("image/")) {
         throw new Error("Download failed");
       }
 
@@ -206,10 +217,7 @@ export default function MediaManager({
       link.click();
       link.remove();
 
-      setTimeout(
-        () => URL.revokeObjectURL(objectUrl),
-        1000
-      );
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch {
       setNotice({
         success: false,
@@ -220,6 +228,14 @@ export default function MediaManager({
 
   async function handleSave() {
     if (!selected || pending) return;
+
+    if (selected.protected) {
+      setModalError(
+        "Website assets are read-only. Their alt text is managed through the relevant website content.",
+      );
+
+      return;
+    }
 
     setPending(true);
     setModalError("");
@@ -247,7 +263,7 @@ export default function MediaManager({
   }
 
   async function handleDelete() {
-    if (!deleting || pending) return;
+    if (!deleting || deleting.protected || pending) return;
 
     setPending(true);
     setModalError("");
@@ -275,8 +291,12 @@ export default function MediaManager({
 
   function handleUploaded(url: string) {
     setUploadValue(url);
+    setFailedImages({});
 
     if (url) {
+      setSource("uploaded");
+      setFolder("all");
+      setSearch("");
       setNotice({
         success: true,
         message: "Image uploaded successfully.",
@@ -288,7 +308,6 @@ export default function MediaManager({
 
   return (
     <div className="min-w-0 space-y-5">
-
       {/* PAGE HEADER */}
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -302,7 +321,7 @@ export default function MediaManager({
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            Manage uploaded website images.
+            Manage existing website assets and uploaded images.
           </p>
         </div>
 
@@ -321,53 +340,71 @@ export default function MediaManager({
 
       {/* STATISTICS */}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <Images
-            size={23}
-            className="mb-3 text-[#203164]"
-          />
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setSource("all");
+            setFolder("all");
+          }}
+          className={`rounded-xl border bg-white p-4 text-left ${
+            source === "all" ? "border-[#203164]" : "border-slate-200"
+          }`}
+        >
+          <Images size={23} className="mb-3 text-[#203164]" />
 
-          <p className="text-xs text-slate-500">
-            Total Images
-          </p>
+          <p className="text-xs text-slate-500">Total Images</p>
 
           <p className="mt-1 text-2xl font-bold text-[#0b162c]">
             {media.length}
           </p>
-        </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSource("static");
+            setFolder("all");
+          }}
+          className={`rounded-xl border bg-white p-4 text-left ${
+            source === "static" ? "border-[#203164]" : "border-slate-200"
+          }`}
+        >
+          <FolderOpen size={23} className="mb-3 text-[#203164]" />
+
+          <p className="text-xs text-slate-500">Website Assets</p>
+
+          <p className="mt-1 text-2xl font-bold text-[#0b162c]">
+            {staticCount}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSource("uploaded");
+            setFolder("all");
+          }}
+          className={`rounded-xl border bg-white p-4 text-left ${
+            source === "uploaded" ? "border-[#203164]" : "border-slate-200"
+          }`}
+        >
+          <UploadCloud size={23} className="mb-3 text-[#203164]" />
+
+          <p className="text-xs text-slate-500">Uploaded Assets</p>
+
+          <p className="mt-1 text-2xl font-bold text-[#0b162c]">
+            {uploadedCount}
+          </p>
+        </button>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <HardDrive
-            size={23}
-            className="mb-3 text-[#203164]"
-          />
+          <HardDrive size={23} className="mb-3 text-[#203164]" />
 
-          <p className="text-xs text-slate-500">
-            Media Size
-          </p>
+          <p className="text-xs text-slate-500">Total Media Size</p>
 
           <p className="mt-1 text-xl font-bold text-[#0b162c] sm:text-2xl">
             {formatSize(totalSize)}
-          </p>
-        </div>
-
-        <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-1">
-          <Search
-            size={23}
-            className="mb-3 text-[#203164]"
-          />
-
-          <p className="text-xs text-slate-500">
-            Missing Alt Text
-          </p>
-
-          <p className="mt-1 text-2xl font-bold text-[#0b162c]">
-            {
-              media.filter(
-                (item) => !item.alt?.trim()
-              ).length
-            }
           </p>
         </div>
       </div>
@@ -384,20 +421,12 @@ export default function MediaManager({
           }`}
         >
           {notice.success ? (
-            <CheckCircle2
-              size={19}
-              className="shrink-0"
-            />
+            <CheckCircle2 size={19} className="shrink-0" />
           ) : (
-            <AlertCircle
-              size={19}
-              className="shrink-0"
-            />
+            <AlertCircle size={19} className="shrink-0" />
           )}
 
-          <span className="flex-1">
-            {notice.message}
-          </span>
+          <span className="flex-1">{notice.message}</span>
 
           <button
             type="button"
@@ -421,9 +450,7 @@ export default function MediaManager({
           <input
             value={search}
             aria-label="Search images"
-            onChange={(event) =>
-              setSearch(event.target.value)
-            }
+            onChange={(event) => setSearch(event.target.value)}
             placeholder="Search images..."
             className={`${inputClass} pl-10`}
           />
@@ -432,14 +459,10 @@ export default function MediaManager({
         <select
           value={folder}
           aria-label="Filter by folder"
-          onChange={(event) =>
-            setFolder(event.target.value)
-          }
+          onChange={(event) => setFolder(event.target.value)}
           className={inputClass}
         >
-          <option value="all">
-            All Folders
-          </option>
+          <option value="all">All Folders</option>
 
           {folders.map((item) => (
             <option key={item} value={item}>
@@ -451,9 +474,7 @@ export default function MediaManager({
         <select
           value={sort}
           aria-label="Sort images"
-          onChange={(event) =>
-            setSort(event.target.value)
-          }
+          onChange={(event) => setSort(event.target.value)}
           className={inputClass}
         >
           <option value="newest">Newest First</option>
@@ -472,14 +493,9 @@ export default function MediaManager({
 
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
-          <Images
-            size={40}
-            className="mx-auto mb-4 text-slate-300"
-          />
+          <Images size={40} className="mx-auto mb-4 text-slate-300" />
 
-          <h2 className="font-semibold text-slate-700">
-            No images found
-          </h2>
+          <h2 className="font-semibold text-slate-700">No images found</h2>
 
           <p className="mt-2 text-sm text-slate-500">
             Upload an image or change your filters.
@@ -500,17 +516,41 @@ export default function MediaManager({
                 aria-label={`View ${item.originalName}`}
                 className="group relative block aspect-square w-full overflow-hidden bg-slate-100"
               >
-                <Image
+                {failedImages[item.id] ? (
+ <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-xs text-slate-500"><AlertCircle size={24} />Image unavailable</div>
+ ) : (
+ <Image
                   src={item.url}
                   alt={item.alt || item.originalName}
                   fill
                   unoptimized
                   sizes="(max-width: 768px) 50vw, 250px"
                   className="object-contain p-2 transition-transform duration-300 group-hover:scale-105"
+ onLoad={event => recordDimensions(item, event.currentTarget)}
+ onError={() => markFailed(item)}
                 />
+ )}
 
                 <span className="absolute left-2 top-2 rounded-md bg-[#0b162c]/80 px-2 py-1 text-[9px] font-bold uppercase text-white">
                   {item.mimeType.split("/")[1]}
+                </span>
+
+                <span
+                  className={`absolute bottom-2 left-2 flex items-center gap-1 rounded-md px-2 py-1 text-[9px] font-semibold text-white ${
+                    item.protected ? "bg-[#203164]" : "bg-emerald-600"
+                  }`}
+                >
+                  {item.protected ? (
+                    <>
+                      <ShieldCheck size={12} />
+                      Protected
+                    </>
+                  ) : (
+                    <>
+                      <UploadCloud size={12} />
+                      Uploaded
+                    </>
+                  )}
                 </span>
               </button>
 
@@ -525,16 +565,14 @@ export default function MediaManager({
                 </h3>
 
                 <p className="mt-1 text-[10px] text-slate-500 sm:text-xs">
-                  {item.width && item.height
-                    ? `${item.width} × ${item.height}`
-                    : "Unknown dimensions"}
+                  {displayDimensions(item)}
                 </p>
 
                 <p className="mt-1 text-[10px] text-slate-500 sm:text-xs">
                   {formatSize(item.size)}
                 </p>
 
-                {!item.alt?.trim() && (
+                {!item.protected && !item.alt?.trim() && (
                   <p className="mt-2 text-[10px] font-medium text-amber-600">
                     Missing alt text
                   </p>
@@ -545,8 +583,8 @@ export default function MediaManager({
                 <div className="mt-3 grid grid-cols-4 gap-1 border-t border-slate-100 pt-3">
                   <button
                     type="button"
-                    title="Edit image"
-                    aria-label="Edit image"
+                    title={item.protected ? "View image details" : "Edit image"}
+                    aria-label={item.protected ? "View image details" : "Edit image"}
                     onClick={() => openDetails(item)}
                     className="flex items-center justify-center rounded-lg bg-blue-50 py-2.5 text-[#203164] hover:bg-blue-100"
                   >
@@ -575,12 +613,25 @@ export default function MediaManager({
 
                   <button
                     type="button"
-                    title="Check image deletion"
-                    aria-label="Check image deletion"
+                    disabled={item.protected}
+                    title={
+                      item.protected
+                        ? "Protected website asset"
+                        : "Check image deletion"
+                    }
+                    aria-label={
+                      item.protected
+                        ? "Protected website asset"
+                        : "Check image deletion"
+                    }
                     onClick={() => openDelete(item)}
-                    className="flex items-center justify-center rounded-lg bg-red-50 py-2.5 text-red-600 hover:bg-red-100"
+                    className="flex items-center justify-center rounded-lg bg-red-50 py-2.5 text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
                   >
-                    <Trash2 size={15} />
+                    {item.protected ? (
+                      <ShieldCheck size={15} />
+                    ) : (
+                      <Trash2 size={15} />
+                    )}
                   </button>
                 </div>
               </div>
@@ -600,9 +651,7 @@ export default function MediaManager({
             className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
           >
             <header className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#0b162c]">
-                Upload Image
-              </h2>
+              <h2 className="text-lg font-bold text-[#0b162c]">Upload Image</h2>
 
               <button
                 type="button"
@@ -631,12 +680,7 @@ export default function MediaManager({
               }}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-[#203164] py-3 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {uploading && (
-                <LoaderCircle
-                  size={17}
-                  className="animate-spin"
-                />
-              )}
+              {uploading && <LoaderCircle size={17} className="animate-spin" />}
 
               {uploading ? "Uploading..." : "Done"}
             </button>
@@ -672,26 +716,26 @@ export default function MediaManager({
 
             <div className="min-h-0 flex-1 overflow-y-auto p-5">
               <div className="grid gap-5 md:grid-cols-2">
-
                 <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-100">
-                  <Image
+                  {failedImages[selected.id] ? (
+ <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-xs text-slate-500"><AlertCircle size={24} />Image unavailable</div>
+ ) : (
+ <Image
                     src={selected.url}
-                    alt={
-                      selected.alt ||
-                      selected.originalName
-                    }
+                    alt={selected.alt || selected.originalName}
                     fill
                     unoptimized
                     sizes="400px"
                     className="object-contain p-3"
+ onLoad={event => recordDimensions(selected, event.currentTarget)}
+ onError={() => markFailed(selected)}
                   />
+ )}
                 </div>
 
                 <div className="min-w-0 space-y-4">
                   <div>
-                    <p className="text-xs text-slate-500">
-                      Original Filename
-                    </p>
+                    <p className="text-xs text-slate-500">Original Filename</p>
 
                     <p className="mt-1 break-all text-sm font-semibold text-[#0b162c]">
                       {selected.originalName}
@@ -700,9 +744,7 @@ export default function MediaManager({
 
                   <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4">
                     <div>
-                      <p className="text-xs text-slate-500">
-                        File Size
-                      </p>
+                      <p className="text-xs text-slate-500">File Size</p>
 
                       <p className="mt-1 text-sm font-semibold">
                         {formatSize(selected.size)}
@@ -710,21 +752,15 @@ export default function MediaManager({
                     </div>
 
                     <div>
-                      <p className="text-xs text-slate-500">
-                        Dimensions
-                      </p>
+                      <p className="text-xs text-slate-500">Dimensions</p>
 
                       <p className="mt-1 text-sm font-semibold">
-                        {selected.width && selected.height
-                          ? `${selected.width} × ${selected.height}`
-                          : "Unknown"}
+                        {displayDimensions(selected)}
                       </p>
                     </div>
 
                     <div>
-                      <p className="text-xs text-slate-500">
-                        Format
-                      </p>
+                      <p className="text-xs text-slate-500">Format</p>
 
                       <p className="mt-1 text-sm font-semibold">
                         {selected.mimeType}
@@ -732,9 +768,7 @@ export default function MediaManager({
                     </div>
 
                     <div>
-                      <p className="text-xs text-slate-500">
-                        Folder
-                      </p>
+                      <p className="text-xs text-slate-500">Folder</p>
 
                       <p className="mt-1 break-all text-sm font-semibold">
                         {selected.folder || "General"}
@@ -754,17 +788,15 @@ export default function MediaManager({
                       id="media-alt"
                       rows={3}
                       maxLength={191}
-                      disabled={pending}
+                      disabled={pending || selected.protected}
                       value={alt}
-                      onChange={(event) =>
-                        setAlt(event.target.value)
-                      }
+                      onChange={(event) => setAlt(event.target.value)}
                       placeholder="Describe the image..."
                       className={inputClass}
                     />
 
                     <p className="mt-1 text-xs text-slate-400">
-                      {alt.length}/191 characters
+                      {selected.protected ? "Protected asset — alt text is managed in website content." : `${alt.length}/191 characters`}
                     </p>
                   </div>
 
@@ -787,9 +819,7 @@ export default function MediaManager({
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        copyUrl(selected.url)
-                      }
+                      onClick={() => copyUrl(selected.url)}
                       className="flex items-center justify-center gap-2 rounded-lg bg-slate-100 py-3 text-xs font-semibold text-slate-600"
                     >
                       <Copy size={15} />
@@ -832,15 +862,12 @@ export default function MediaManager({
 
                 <button
                   type="button"
-                  disabled={pending}
+                  disabled={pending || selected.protected}
                   onClick={handleSave}
                   className="flex items-center justify-center gap-2 rounded-xl bg-[#203164] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {pending ? (
-                    <LoaderCircle
-                      size={16}
-                      className="animate-spin"
-                    />
+                    <LoaderCircle size={16} className="animate-spin" />
                   ) : (
                     <Save size={16} />
                   )}
@@ -872,25 +899,25 @@ export default function MediaManager({
             </h2>
 
             <p className="mt-3 break-words text-sm leading-relaxed text-slate-500">
-              Check whether{" "}
-              <strong>
-                {deleting.originalName}
-              </strong>{" "}
-              is being used on the website.
+              Check whether <strong>{deleting.originalName}</strong> is being
+              used on the website.
             </p>
 
             <div className="relative mt-4 aspect-video overflow-hidden rounded-xl bg-slate-100">
-              <Image
+              {failedImages[deleting.id] ? (
+ <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-xs text-slate-500"><AlertCircle size={24} />Image unavailable</div>
+ ) : (
+ <Image
                 src={deleting.url}
-                alt={
-                  deleting.alt ||
-                  deleting.originalName
-                }
+                alt={deleting.alt || deleting.originalName}
                 fill
                 unoptimized
                 sizes="400px"
                 className="object-contain p-2"
+ onLoad={event => recordDimensions(deleting, event.currentTarget)}
+ onError={() => markFailed(deleting)}
               />
+ )}
             </div>
 
             {modalError && (
@@ -918,12 +945,7 @@ export default function MediaManager({
                 onClick={handleDelete}
                 className="flex items-center justify-center gap-2 rounded-xl bg-red-600 py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {pending && (
-                  <LoaderCircle
-                    size={16}
-                    className="animate-spin"
-                  />
-                )}
+                {pending && <LoaderCircle size={16} className="animate-spin" />}
 
                 {pending ? "Checking..." : "Check Usage"}
               </button>
