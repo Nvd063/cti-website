@@ -81,12 +81,11 @@ const navigation = [
   {
     label: "Administration",
     items: [
-      { name: "Settings", href: "/admin/settings", icon: Settings },
       {
-        name: "Admin Users",
-        href: "/admin/users",
-        icon: Users,
-        superOnly: true,
+        name: "Settings",
+        href: "/admin/settings",
+        icon: Settings,
+        ready: true,
       },
       {
         name: "Activity Logs",
