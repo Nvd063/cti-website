@@ -70,7 +70,12 @@ const navigation = [
         icon: Globe,
         ready: true,
       },
-      { name: "Media Library", href: "/admin/media", icon: Images },
+      {
+        name: "Media Library",
+        href: "/admin/media",
+        icon: Images,
+        ready: true,
+      },
     ],
   },
   {
