@@ -51,13 +51,15 @@ function slugify(name: string) {
 // ==========================================
 
 function refreshCategories() {
+  updateTag("public-products");
+  updateTag("public-blogs");
+
   revalidatePath("/admin/categories");
   revalidatePath("/admin/products");
   revalidatePath("/admin/blog");
   revalidatePath("/admin");
   revalidatePath("/store");
   revalidatePath("/blog");
-  updateTag("public-blogs");
 }
 
 // ==========================================

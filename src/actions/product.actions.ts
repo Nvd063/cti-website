@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { RowDataPacket, ResultSetHeader } from "mysql2";
 
 import { getDb } from "@/lib/db";
@@ -14,9 +14,13 @@ type ActionResult = {
 };
 
 function refreshProducts() {
+  updateTag("public-products");
+
   revalidatePath("/admin/products");
+  revalidatePath("/admin/categories");
   revalidatePath("/admin");
   revalidatePath("/store");
+  revalidatePath("/");
 }
 
 export async function saveProductAction(input: unknown): Promise<ActionResult> {
