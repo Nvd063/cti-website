@@ -7,7 +7,7 @@ import ContactForm from "@/components/contact/ContactForm";
 import ContactOffices from "@/components/contact/ContactOffices";
 import ContactCTA from "@/components/contact/ContactCTA";
 
-import { getContactPageData } from "@/data/contact";
+import { getContactPageData } from "@/services/contact.service";
 
 // Dynamic SEO Metadata
 

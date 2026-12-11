@@ -96,17 +96,17 @@ export const contactPageData: ContactPageData = {
   },
 };
 // Use in the server contact page instead of the static fallback.
-export async function getContactPageData(): Promise<ContactPageData> {
-  const { getWebsiteSettings } = await import("@/services/settings.service");
-  const settings = await getWebsiteSettings();
-  const contact = settings["company.contact"];
-  return {
-    ...contactPageData,
-    whatsapp: contact.whatsapp,
-    channels: contactPageData.channels.map((channel) => {
-      if (channel.id === "phone") return { ...channel, value: contact.hotline, href: contact.hotlineHref };
-      if (channel.id === "whatsapp") return { ...channel, href: `${contact.whatsappBaseUrl}${contact.whatsapp}` };
-      return channel;
-    }),
-  };
-}
+// export async function getContactPageData(): Promise<ContactPageData> {
+//   const { getWebsiteSettings } = await import("@/services/settings.service");
+//   const settings = await getWebsiteSettings();
+//   const contact = settings["company.contact"];
+//   return {
+//     ...contactPageData,
+//     whatsapp: contact.whatsapp,
+//     channels: contactPageData.channels.map((channel) => {
+//       if (channel.id === "phone") return { ...channel, value: contact.hotline, href: contact.hotlineHref };
+//       if (channel.id === "whatsapp") return { ...channel, href: `${contact.whatsappBaseUrl}${contact.whatsapp}` };
+//       return channel;
+//     }),
+//   };
+// }

@@ -4,14 +4,19 @@ import {
   Phone,
 } from "lucide-react";
 
-import { contactConfig } from "@/config/contact";
+import { getPublicContactConfig } from "@/services/public-settings.service";
 import { generateWhatsAppLink } from "@/lib/whatsapp";
 
-export default function StoreCTA() {
-  const whatsappLink = generateWhatsAppLink({
-    customMessage:
-      "Hello CTI System & Solutions, I need assistance selecting products for my project. Please guide me.",
-  });
+export default async function StoreCTA() {
+  const contactConfig = await getPublicContactConfig();
+
+  const whatsappLink = generateWhatsAppLink(
+    {
+      customMessage:
+        `Hello ${contactConfig.companyName}, I need assistance selecting products for my project. Please guide me.`,
+    },
+    contactConfig
+  );
 
   return (
     <section className="bg-[#f5f7fa] pb-6 sm:pb-10">
@@ -20,7 +25,7 @@ export default function StoreCTA() {
 
         <div className="relative isolate overflow-hidden rounded-2xl bg-gradient-to-br from-[#08152d] to-[#203164] px-4 py-5 text-white sm:px-8 sm:py-8">
 
-          {/* Background */}
+          {/* BACKGROUND */}
 
           <div
             aria-hidden="true"
@@ -29,7 +34,7 @@ export default function StoreCTA() {
 
           <div className="pointer-events-none absolute -right-16 -top-28 h-[280px] w-[280px] rounded-full border border-white/10" />
 
-          {/* Content */}
+          {/* CONTENT */}
 
           <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
 
@@ -57,7 +62,7 @@ export default function StoreCTA() {
 
             </div>
 
-            {/* Buttons */}
+            {/* BUTTONS */}
 
             <div className="flex flex-wrap gap-2 sm:gap-3">
 
@@ -75,7 +80,7 @@ export default function StoreCTA() {
               </a>
 
               <a
-                href={`tel:+${contactConfig.whatsapp}`}
+                href={`tel:${contactConfig.phoneLink}`}
                 className="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-[11px] font-semibold transition hover:bg-white/20 sm:px-5 sm:text-xs"
               >
                 <Phone size={14} />

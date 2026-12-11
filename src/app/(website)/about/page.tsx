@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import AboutHero from "@/components/about/AboutHero";
 import CompanyStats from "@/components/about/CompanyStats";
@@ -17,7 +18,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: seo.title,
-
     description: seo.description,
 
     openGraph: {
@@ -26,26 +26,22 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
     },
 
-    robots: {
-      index: true,
-      follow: true,
+    twitter: {
+      card: "summary_large_image",
+      title: seo.title,
+      description: seo.description,
     },
   };
 }
 
-export default async function AboutPage() {
+async function AboutPageContent() {
   const data = await getAboutPageData();
 
   return (
     <main className="min-h-screen bg-white">
-
-      {/* Cinematic hero */}
-
       {data.sections.hero && (
         <AboutHero data={data.hero} />
       )}
-
-      {/* Floating liquid glass statistics */}
 
       {data.sections.stats && (
         <CompanyStats
@@ -54,13 +50,9 @@ export default async function AboutPage() {
         />
       )}
 
-      {/* CEO message */}
-
       {data.sections.ceo && (
         <CEOMessage data={data.ceo} />
       )}
-
-      {/* Mission, vision and values */}
 
       {data.sections.principles && (
         <MissionVisionValues
@@ -68,18 +60,48 @@ export default async function AboutPage() {
         />
       )}
 
-      {/* Leadership team */}
-
       {data.sections.team && (
         <LeadershipTeam team={data.team} />
       )}
 
-      {/* Contact CTA */}
-
       {data.sections.cta && (
         <AboutCTA data={data.cta} />
       )}
-
     </main>
+  );
+}
+
+function AboutPageSkeleton() {
+  return (
+    <main
+      className="min-h-screen bg-white"
+      aria-busy="true"
+      aria-label="Loading about page"
+    >
+      <div className="animate-pulse motion-reduce:animate-none">
+        <div className="h-[420px] bg-[#0b162c] sm:h-[500px] lg:h-[600px]" />
+
+        <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 lg:px-12">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-28 rounded-2xl bg-slate-100"
+              />
+            ))}
+          </div>
+
+          <div className="mt-10 h-[400px] rounded-3xl bg-slate-100" />
+        </div>
+      </div>
+    </main>
+  );
+}
+
+export default function AboutPage() {
+  return (
+    <Suspense fallback={<AboutPageSkeleton />}>
+      <AboutPageContent />
+    </Suspense>
   );
 }

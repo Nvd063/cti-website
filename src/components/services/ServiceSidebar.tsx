@@ -1,12 +1,15 @@
 import Link from "next/link";
+
 import {
   ArrowUpRight,
   ChevronRight,
   Phone,
   MessageCircle,
 } from "lucide-react";
+
 import type { Service } from "@/types/service";
-import { contactConfig } from "@/config/contact";
+
+import { getPublicContactConfig } from "@/services/public-settings.service";
 import { generateWhatsAppLink } from "@/lib/whatsapp";
 
 interface ServiceSidebarProps {
@@ -14,10 +17,19 @@ interface ServiceSidebarProps {
   currentService: Service;
 }
 
-export default function ServiceSidebar({
+export default async function ServiceSidebar({
   services,
   currentService,
 }: ServiceSidebarProps) {
+  const contactConfig = await getPublicContactConfig();
+
+  const whatsappLink = generateWhatsAppLink(
+    {
+      service: currentService.title,
+    },
+    contactConfig
+  );
+
   return (
     <aside className="min-w-0 lg:sticky lg:top-28 lg:self-start">
 
@@ -41,7 +53,6 @@ export default function ServiceSidebar({
           aria-label="Service navigation"
           className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0"
         >
-
           {services.map((service) => {
             const isActive =
               service.slug === currentService.slug;
@@ -57,7 +68,6 @@ export default function ServiceSidebar({
                     : "bg-white text-[#08152d] hover:bg-slate-200"
                 }`}
               >
-
                 <span>{service.name}</span>
 
                 <ChevronRight
@@ -66,11 +76,9 @@ export default function ServiceSidebar({
                     isActive ? "text-white" : "text-red-600"
                   }`}
                 />
-
               </Link>
             );
           })}
-
         </nav>
 
       </div>
@@ -84,9 +92,7 @@ export default function ServiceSidebar({
         <div className="relative">
 
           <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/10">
-
             <Phone size={18} className="text-red-500" />
-
           </span>
 
           <h3 className="mt-4 text-xl font-bold">
@@ -105,9 +111,7 @@ export default function ServiceSidebar({
           </a>
 
           <a
-            href={generateWhatsAppLink({
-              service: currentService.title,
-            })}
+            href={whatsappLink}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-5 flex items-center justify-between gap-2 rounded-xl bg-red-600 px-3 py-3 text-xs font-semibold transition-colors hover:bg-red-700"

@@ -1,4 +1,3 @@
-
 export type ContentFieldType =
   | "text"
   | "textarea"
@@ -150,6 +149,12 @@ export const contentSections: ContentSection[] = [
         type: "text",
         required: true,
         placeholder: "30+",
+      },
+      {
+        name: "suffix",
+        label: "Statistic Suffix",
+        type: "text",
+        placeholder: "+",
       },
       {
         name: "icon",
@@ -425,7 +430,5 @@ export const contentSections: ContentSection[] = [
 ];
 
 export function getContentSection(key: string) {
-  return contentSections.find(
-    (section) => section.key === key
-  );
+  return contentSections.find((section) => section.key === key);
 }
