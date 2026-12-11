@@ -3,6 +3,16 @@ import type { ReactNode } from "react";
 import { getWebsiteSettings } from "@/services/settings.service";
 import type { SettingsData } from "@/lib/validations/settings";
 
+// Cached copyright year
+
+async function getCopyrightYear(): Promise<number> {
+  "use cache";
+
+  return new Date().getFullYear();
+}
+
+// Services
+
 const services = [
   "Fire Detection & Fire Safety Equipment",
   "Door Access & Parking Barrier Systems",
@@ -14,6 +24,8 @@ const services = [
   "Nurse Call Management Systems",
   "Elevator, Escalator & HVAC Systems",
 ];
+
+// Offices
 
 const offices = [
   {
@@ -67,27 +79,32 @@ function Icon({
         <path d="m12 5 7 7-7 7" />
       </>
     ),
+
     external: (
       <>
         <path d="M7 17 17 7" />
         <path d="M7 7h10v10" />
       </>
     ),
+
     mail: (
       <>
         <rect x="3" y="5" width="18" height="14" rx="2" />
         <path d="m3 7 9 6 9-6" />
       </>
     ),
+
     phone: (
       <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.09 5.18 2 2 0 0 1 5.08 3h3a2 2 0 0 1 2 1.72l.5 3a2 2 0 0 1-.57 2.11L8.74 11.1a16 16 0 0 0 4.16 4.16l1.27-1.27a2 2 0 0 1 2.11-.57l3 .5A2 2 0 0 1 22 16.92z" />
     ),
+
     clock: (
       <>
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
       </>
     ),
+
     location: (
       <>
         <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0z" />
@@ -115,7 +132,11 @@ function Icon({
 
 // Section Heading
 
-function FooterHeading({ children }: { children: ReactNode }) {
+function FooterHeading({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
     <h3 className="mb-3 text-base font-bold text-white">
       {children}
@@ -123,7 +144,7 @@ function FooterHeading({ children }: { children: ReactNode }) {
   );
 }
 
-// Services
+// Services List
 
 function ServicesList() {
   return (
@@ -149,7 +170,11 @@ function ServicesList() {
 
 // Quick Links
 
-function QuickLinksList({ quickLinks }: { quickLinks: SettingsData["footer.quick-links"] }) {
+function QuickLinksList({
+  quickLinks,
+}: {
+  quickLinks: SettingsData["footer.quick-links"];
+}) {
   return (
     <ul className="space-y-2">
       {quickLinks.map((link) => (
@@ -173,7 +198,11 @@ function QuickLinksList({ quickLinks }: { quickLinks: SettingsData["footer.quick
 
 // Contact Information
 
-function ContactInformation({ contact }: { contact: SettingsData["company.contact"] }) {
+function ContactInformation({
+  contact,
+}: {
+  contact: SettingsData["company.contact"];
+}) {
   return (
     <div className="space-y-3 text-[13px] leading-5 text-slate-400">
 
@@ -208,7 +237,11 @@ function ContactInformation({ contact }: { contact: SettingsData["company.contac
 
         <div className="space-y-1">
           {contact.phones.map((phone) => (
-            <a key={phone.href} href={phone.href} className="block hover:text-white">
+            <a
+              key={phone.href}
+              href={phone.href}
+              className="block hover:text-white"
+            >
               {phone.label}
             </a>
           ))}
@@ -297,7 +330,11 @@ function OfficeCards() {
 
 // CTI Branding
 
-function FooterBrand({ company }: { company: SettingsData["company.info"] }) {
+function FooterBrand({
+  company,
+}: {
+  company: SettingsData["company.info"];
+}) {
   return (
     <div>
       <Link
@@ -306,11 +343,17 @@ function FooterBrand({ company }: { company: SettingsData["company.info"] }) {
         className="inline-block"
       >
         <div className="text-5xl font-black italic leading-none tracking-tighter text-white">
-          {company.shortName.slice(0, -1)}<span className="text-red-500">{company.shortName.slice(-1)}</span>
+          {company.shortName.slice(0, -1)}
+
+          <span className="text-red-500">
+            {company.shortName.slice(-1)}
+          </span>
         </div>
 
         <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">
-          {company.name.startsWith(`${company.shortName} `) ? company.name.slice(company.shortName.length + 1) : company.name}
+          {company.name.startsWith(`${company.shortName} `)
+            ? company.name.slice(company.shortName.length + 1)
+            : company.name}
         </div>
       </Link>
 
@@ -359,13 +402,30 @@ function MobileAccordion({
 // Main Footer
 
 export default async function Footer() {
-  const settings = await getWebsiteSettings();
+  const [settings, year] = await Promise.all([
+    getWebsiteSettings(),
+    getCopyrightYear(),
+  ]);
+
   const company = settings["company.info"];
   const contact = settings["company.contact"];
   const footer = settings["footer.settings"];
-  const quickLinks = settings["footer.quick-links"].filter(link => link.isVisible).sort((a,b) => a.sortOrder - b.sortOrder);
-  const legalLinks = settings["footer.legal-links"].filter(link => link.isVisible).sort((a,b) => a.sortOrder - b.sortOrder);
-  const columns = ["1fr", ...(footer.showServices ? ["1.4fr"] : []), ...(footer.showQuickLinks ? ["0.65fr"] : []), ...(footer.showContactInformation ? ["1.05fr"] : [])].join(" ");
+
+  const quickLinks = settings["footer.quick-links"]
+    .filter((link) => link.isVisible)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const legalLinks = settings["footer.legal-links"]
+    .filter((link) => link.isVisible)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const columns = [
+    "1fr",
+    ...(footer.showServices ? ["1.4fr"] : []),
+    ...(footer.showQuickLinks ? ["0.65fr"] : []),
+    ...(footer.showContactInformation ? ["1.05fr"] : []),
+  ].join(" ");
+
   return (
     <footer className="relative overflow-hidden bg-[#0f172a] text-white">
 
@@ -393,6 +453,7 @@ export default async function Footer() {
 
             <h2 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl lg:text-[34px]">
               {footer.title}{" "}
+
               <span className="text-red-500">
                 {footer.highlightedTitle}
               </span>
@@ -420,7 +481,10 @@ export default async function Footer() {
 
         <div className="hidden border-b border-white/10 py-6 lg:block">
 
-          <div className="grid gap-6 xl:gap-10" style={{ gridTemplateColumns: columns }}>
+          <div
+            className="grid gap-6 xl:gap-10"
+            style={{ gridTemplateColumns: columns }}
+          >
 
             {/* Branding */}
 
@@ -429,29 +493,38 @@ export default async function Footer() {
             {/* Services */}
 
             {footer.showServices && (
-<div>
-              <FooterHeading>{footer.servicesHeading}</FooterHeading>
-              <ServicesList />
-            </div>
-)}
+              <div>
+                <FooterHeading>
+                  {footer.servicesHeading}
+                </FooterHeading>
+
+                <ServicesList />
+              </div>
+            )}
 
             {/* Quick Links */}
 
             {footer.showQuickLinks && (
-<div>
-              <FooterHeading>{footer.quickLinksHeading}</FooterHeading>
-              <QuickLinksList quickLinks={quickLinks} />
-            </div>
-)}
+              <div>
+                <FooterHeading>
+                  {footer.quickLinksHeading}
+                </FooterHeading>
+
+                <QuickLinksList quickLinks={quickLinks} />
+              </div>
+            )}
 
             {/* Contact */}
 
             {footer.showContactInformation && (
-<div>
-              <FooterHeading>{footer.contactHeading}</FooterHeading>
-              <ContactInformation contact={contact} />
-            </div>
-)}
+              <div>
+                <FooterHeading>
+                  {footer.contactHeading}
+                </FooterHeading>
+
+                <ContactInformation contact={contact} />
+              </div>
+            )}
 
           </div>
         </div>
@@ -459,27 +532,27 @@ export default async function Footer() {
         {/* Desktop Office Network */}
 
         {footer.showOffices && (
-<div className="hidden py-5 lg:block">
+          <div className="hidden py-5 lg:block">
 
-          <div className="mb-3 flex items-center gap-3">
+            <div className="mb-3 flex items-center gap-3">
 
-            <span className="h-[2px] w-6 bg-red-500" />
+              <span className="h-[2px] w-6 bg-red-500" />
 
-            <h2 className="shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
-              {footer.officesHeading}
-            </h2>
+              <h2 className="shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+                {footer.officesHeading}
+              </h2>
 
-            <div className="h-px flex-1 bg-white/10" />
+              <div className="h-px flex-1 bg-white/10" />
 
-            <span className="shrink-0 text-xs text-slate-500">
-              {String(offices.length).padStart(2, "0")} Offices
-            </span>
+              <span className="shrink-0 text-xs text-slate-500">
+                {String(offices.length).padStart(2, "0")} Offices
+              </span>
 
+            </div>
+
+            <OfficeCards />
           </div>
-
-          <OfficeCards />
-        </div>
-)}
+        )}
 
         {/* Mobile & Tablet Footer */}
 
@@ -490,29 +563,36 @@ export default async function Footer() {
           </div>
 
           {footer.showServices && (
-<MobileAccordion title={footer.servicesHeading}>
-            <ServicesList />
-          </MobileAccordion>
-)}
+            <MobileAccordion title={footer.servicesHeading}>
+              <ServicesList />
+            </MobileAccordion>
+          )}
 
           {footer.showQuickLinks && (
-<MobileAccordion title={footer.quickLinksHeading}>
-            <QuickLinksList quickLinks={quickLinks} />
-          </MobileAccordion>
-)}
+            <MobileAccordion title={footer.quickLinksHeading}>
+              <QuickLinksList quickLinks={quickLinks} />
+            </MobileAccordion>
+          )}
 
           {footer.showOffices && (
-<MobileAccordion title={`${footer.officesHeading} — ${String(offices.length).padStart(2, "0")} Offices`}>
-            <OfficeCards />
-          </MobileAccordion>
-)}
+            <MobileAccordion
+              title={`${footer.officesHeading} — ${String(
+                offices.length
+              ).padStart(2, "0")} Offices`}
+            >
+              <OfficeCards />
+            </MobileAccordion>
+          )}
 
           {footer.showContactInformation && (
-<div className="pt-5">
-            <FooterHeading>{footer.contactHeading}</FooterHeading>
-            <ContactInformation contact={contact} />
-          </div>
-)}
+            <div className="pt-5">
+              <FooterHeading>
+                {footer.contactHeading}
+              </FooterHeading>
+
+              <ContactInformation contact={contact} />
+            </div>
+          )}
 
         </div>
       </div>
@@ -524,20 +604,33 @@ export default async function Footer() {
         <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-2 px-5 py-3 sm:px-8 lg:flex-row lg:px-12">
 
           <p className="text-center text-[11px] leading-5 text-slate-400 lg:text-left">
-            © {new Date().getFullYear()} {footer.copyright}
+            © {year} {footer.copyright}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
 
             {legalLinks.map((link, index) => (
-              <span key={`${link.href}-${index}`} className="inline-flex items-center gap-3">
-                {index > 0 && <span className="text-slate-600">|</span>}
-                <Link href={link.href} className="transition-colors hover:text-white">{link.name}</Link>
+              <span
+                key={`${link.href}-${index}`}
+                className="inline-flex items-center gap-3"
+              >
+                {index > 0 && (
+                  <span className="text-slate-600">|</span>
+                )}
+
+                <Link
+                  href={link.href}
+                  className="transition-colors hover:text-white"
+                >
+                  {link.name}
+                </Link>
               </span>
             ))}
+
           </div>
         </div>
       </div>
+
     </footer>
   );
 }

@@ -23,8 +23,8 @@ export async function getWebsiteSettings(): Promise<SettingsData> {
 
   cacheLife({
     stale: 30,
-    revalidate: 30,
-    expire: 60,
+    revalidate: 60,
+    expire: 3600,
   });
 
   cacheTag("website-settings");
