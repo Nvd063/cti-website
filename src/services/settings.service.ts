@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheTag } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import type { RowDataPacket } from "mysql2/promise";
 
 import { getDb } from "@/lib/db";
@@ -11,30 +11,31 @@ import {
   isSettingKey,
 } from "@/lib/validations/settings";
 
-import type {
-  SettingsData,
-} from "@/lib/validations/settings";
+import type { SettingsData } from "@/lib/validations/settings";
 
 interface SettingRow extends RowDataPacket {
   key: string;
   value: unknown;
 }
 
-export async function getWebsiteSettings():
-  Promise<SettingsData> {
+export async function getWebsiteSettings(): Promise<SettingsData> {
   "use cache";
+
+  cacheLife({
+    stale: 30,
+    revalidate: 30,
+    expire: 60,
+  });
 
   cacheTag("website-settings");
 
-  const placeholders = settingKeys
-    .map(() => "?")
-    .join(", ");
+  const placeholders = settingKeys.map(() => "?").join(", ");
 
   const [rows] = await getDb().execute<SettingRow[]>(
     `SELECT \`key\`, value
      FROM SiteSetting
      WHERE \`key\` IN (${placeholders})`,
-    settingKeys
+    settingKeys,
   );
 
   const settings: Record<string, unknown> = {};
@@ -43,17 +44,12 @@ export async function getWebsiteSettings():
     if (!isSettingKey(row.key)) continue;
 
     const value =
-      typeof row.value === "string"
-        ? JSON.parse(row.value)
-        : row.value;
+      typeof row.value === "string" ? JSON.parse(row.value) : row.value;
 
-    const parsed =
-      settingsSchemas[row.key].safeParse(value);
+    const parsed = settingsSchemas[row.key].safeParse(value);
 
     if (!parsed.success) {
-      throw new Error(
-        `Invalid website setting: ${row.key}`
-      );
+      throw new Error(`Invalid website setting: ${row.key}`);
     }
 
     settings[row.key] = parsed.data;
@@ -75,4 +71,4 @@ export async function getWebsiteSettings():
   }
 
   return settings as SettingsData;
-}   
+}
