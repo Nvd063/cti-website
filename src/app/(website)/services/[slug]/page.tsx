@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import ServiceDetailHero from "@/components/services/ServiceDetailHero";
@@ -52,14 +53,10 @@ export async function generateMetadata({
     };
   }
 
-  const title =
-    service.seoTitle ||
-    `${service.title} | CTI System & Solutions`;
+  const title = service.seoTitle || `${service.title} | CTI System & Solutions`;
 
   const description =
-    service.seoDescription ||
-    service.heroDescription ||
-    service.description;
+    service.seoDescription || service.heroDescription || service.description;
 
   return {
     title,
@@ -83,9 +80,7 @@ export async function generateMetadata({
    DYNAMIC SERVICE DETAIL PAGE
 ========================================= */
 
-export default async function ServiceDetailPage({
-  params,
-}: ServicePageProps) {
+async function ServiceDetailContent({ params }: ServicePageProps) {
   const { slug } = await params;
 
   const [service, allServices] = await Promise.all([
@@ -101,7 +96,6 @@ export default async function ServiceDetailPage({
 
   return (
     <main className="min-h-screen bg-white">
-
       {/* =================================
           SERVICE HERO
       ================================= */}
@@ -113,42 +107,49 @@ export default async function ServiceDetailPage({
       ================================= */}
 
       <section className="bg-[#f8fafc] py-6 sm:py-10 lg:py-14">
-
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10">
-
           <div className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[300px_minmax(0,1fr)]">
-
             {/* SERVICE SIDEBAR */}
 
-            <ServiceSidebar
-              services={allServices}
-              currentService={service}
-            />
+            <ServiceSidebar services={allServices} currentService={service} />
 
             {/* MAIN CONTENT */}
 
             <div className="min-w-0">
-
               <ServiceOverview service={service} />
 
               <SolutionGrid service={service} />
-
             </div>
-
           </div>
-
         </div>
-
       </section>
 
       {/* =================================
           CONTACT & QUOTATION
       ================================= */}
 
-      <ServiceCTA
-        serviceTitle={service.heroTitle || service.title}
-      />
-
+      <ServiceCTA serviceTitle={service.heroTitle || service.title} />
     </main>
+  );
+}
+
+export default function ServiceDetailPage({ params }: ServicePageProps) {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-white" aria-busy="true">
+          <div className="animate-pulse motion-reduce:animate-none">
+            <div className="h-[350px] bg-[#0b162c] lg:h-[450px]" />
+
+            <div className="mx-auto grid max-w-[1440px] gap-6 px-4 py-10 lg:grid-cols-[280px_1fr]">
+              <div className="hidden h-96 rounded-2xl bg-slate-100 lg:block" />
+              <div className="h-96 rounded-2xl bg-slate-100" />
+            </div>
+          </div>
+        </main>
+      }
+    >
+      <ServiceDetailContent params={params} />
+    </Suspense>
   );
 }
