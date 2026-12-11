@@ -1,3 +1,4 @@
+import { contactConfig } from "@/config/contact";
 import type { ContactPageData } from "@/types/contact";
 
 export const contactPageData: ContactPageData = {
@@ -10,15 +11,15 @@ export const contactPageData: ContactPageData = {
     image: "/images/contact/contact-hero.webp",
   },
 
-  whatsapp: "923008443454",
+  whatsapp: contactConfig.whatsapp,
 
   channels: [
     {
       id: "phone",
       title: "Call Our Experts",
-      value: "+92 300 8443454",
+      value: contactConfig.phone,
       description: "Speak directly with our technical team.",
-      href: "tel:+923008443454",
+      href: `tel:${contactConfig.phoneLink}`,
       icon: "phone",
       enabled: true,
     },
@@ -36,7 +37,7 @@ export const contactPageData: ContactPageData = {
       title: "WhatsApp Support",
       value: "Start a Conversation",
       description: "Connect with our team on WhatsApp.",
-      href: "https://wa.me/923008443454",
+      href: `${contactConfig.whatsappBaseUrl}${contactConfig.whatsapp}`,
       icon: "whatsapp",
       enabled: true,
     },
@@ -94,3 +95,18 @@ export const contactPageData: ContactPageData = {
       "Contact CTI System & Solutions for professional fire safety, security, automation and integrated building solutions across Pakistan.",
   },
 };
+// Use in the server contact page instead of the static fallback.
+export async function getContactPageData(): Promise<ContactPageData> {
+  const { getWebsiteSettings } = await import("@/services/settings.service");
+  const settings = await getWebsiteSettings();
+  const contact = settings["company.contact"];
+  return {
+    ...contactPageData,
+    whatsapp: contact.whatsapp,
+    channels: contactPageData.channels.map((channel) => {
+      if (channel.id === "phone") return { ...channel, value: contact.hotline, href: contact.hotlineHref };
+      if (channel.id === "whatsapp") return { ...channel, href: `${contact.whatsappBaseUrl}${contact.whatsapp}` };
+      return channel;
+    }),
+  };
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useContactConfig } from "@/components/providers/WebsiteSettingsProvider";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
@@ -61,8 +62,8 @@ const benefits = [
 
 export default function ContactForm({
   services,
-  whatsapp,
 }: ContactFormProps) {
+  const contact = useContactConfig();
   const [form, setForm] =
     useState<ContactInquiry>(initialForm);
 
@@ -108,7 +109,7 @@ export default function ContactForm({
     }
 
     const message = [
-      "Hello CTI System & Solutions,",
+      `Hello ${contact.companyName},`,
       "",
       "I would like to discuss a project inquiry.",
       "",
@@ -125,7 +126,7 @@ export default function ContactForm({
       "Thank you.",
     ].join("\n");
 
-    const url = `https://wa.me/${whatsapp}?text=${encodeURIComponent(message)}`;
+    const url = `${contact.whatsappBaseUrl}${contact.whatsapp}?text=${encodeURIComponent(message)}`;
 
     window.open(
       url,
@@ -253,7 +254,7 @@ export default function ContactForm({
             </div>
 
             <a
-              href={`https://wa.me/${whatsapp}`}
+              href={`${contact.whatsappBaseUrl}${contact.whatsapp}`}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-8 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold backdrop-blur-xl transition hover:bg-white/20"

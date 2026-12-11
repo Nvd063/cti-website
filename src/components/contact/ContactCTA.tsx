@@ -1,3 +1,5 @@
+import { getPublicContactConfig } from "@/services/public-settings.service";
+
 import {
   Headset,
   ArrowUpRight,
@@ -7,9 +9,8 @@ interface ContactCTAProps {
   whatsapp: string;
 }
 
-export default function ContactCTA({
-  whatsapp,
-}: ContactCTAProps) {
+export default async function ContactCTA(_props: ContactCTAProps) {
+  const contact = await getPublicContactConfig();
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-10 sm:px-8 sm:py-14 lg:px-12">
 
@@ -59,7 +60,7 @@ export default function ContactCTA({
           </div>
 
           <a
-            href={`https://wa.me/${whatsapp}`}
+            href={`${contact.whatsappBaseUrl}${contact.whatsapp}`}
             target="_blank"
             rel="noopener noreferrer"
             className="group inline-flex shrink-0 items-center justify-center gap-3 rounded-xl bg-gradient-to-b from-red-500 to-red-700 px-7 py-4 text-sm font-bold text-white shadow-lg shadow-red-600/25 transition hover:brightness-110"

@@ -6,7 +6,7 @@ import { MessageCircle, ArrowUpRight, Phone, X } from "lucide-react";
 
 import type { PublicProduct, ProductCategory } from "@/types/product";
 
-import { generateWhatsAppLink } from "@/lib/whatsapp";
+import { useContactConfig, useWhatsAppLink } from "@/components/providers/WebsiteSettingsProvider";
 
 import StoreToolbar, { type StoreSort } from "./StoreToolbar";
 
@@ -38,6 +38,9 @@ export default function StoreCatalog({
   products,
   categories,
 }: StoreCatalogProps) {
+  const contact = useContactConfig();
+  const generateWhatsAppLink = useWhatsAppLink();
+
   // Store state
 
   const [search, setSearch] = useState("");
@@ -232,7 +235,7 @@ export default function StoreCatalog({
 
   const whatsappLink = generateWhatsAppLink({
     customMessage:
-      "Hello CTI System & Solutions, I need assistance with your product catalog.",
+      `Hello ${contact.companyName}, I need assistance with your product catalog.`,
   });
 
   // Reusable sidebar content
@@ -267,7 +270,7 @@ export default function StoreCatalog({
           requirements.
         </p>
 
-        <p className="mt-4 text-sm font-bold">+92 300 8443454</p>
+        <p className="mt-4 text-sm font-bold">{contact.phone}</p>
 
         <a
           href={whatsappLink}

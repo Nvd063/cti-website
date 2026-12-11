@@ -1,5 +1,6 @@
 "use client";
 
+import { useContactConfig } from "@/components/providers/WebsiteSettingsProvider";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -23,6 +24,7 @@ interface ContactHeroProps {
 export default function ContactHero({
   hero,
 }: ContactHeroProps) {
+  const contact = useContactConfig();
   const reduceMotion = useReducedMotion();
 
   return (
@@ -117,7 +119,7 @@ export default function ContactHero({
             </a>
 
             <a
-              href="tel:+923008443454"
+              href={`tel:${contact.phoneLink}`}
               className="inline-flex items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-3.5 text-xs font-semibold text-white backdrop-blur-xl transition hover:bg-white/20 sm:px-7 sm:text-sm"
             >
               <Phone size={16} />
