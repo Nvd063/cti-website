@@ -94,6 +94,13 @@ const navigation = [
         ready: true,
         superOnly: true,
       },
+      {
+        name: "Admin Users",
+        href: "/admin/admin-users",
+        icon: Users,
+        ready: true,
+        superOnly: true,
+      },
     ],
   },
 ];
