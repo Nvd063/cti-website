@@ -4,14 +4,20 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Phone, ArrowUpRight, Menu, X } from "lucide-react";
-const navLinks = [
-  { name: "Home", href: "/" },
-  { name: "Store", href: "/store" },
-  { name: "About Us", href: "/about" },
-  { name: "Services", href: "/services" },
-  { name: "Blog", href: "/blog" },
-];
+import { useWebsiteSettings } from "@/components/providers/WebsiteSettingsProvider";
 export default function Navbar() {
+  const settings = useWebsiteSettings();
+
+  const company = settings["company.info"];
+
+  const contact = settings["company.contact"];
+
+  const header = settings["header.settings"];
+
+  const navLinks = settings["header.navigation"]
+    .filter((link) => link.isVisible)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -108,7 +114,7 @@ export default function Navbar() {
           {/* Original CTI Logo */}
           <Link
             href="/"
-            aria-label="CTI System and Solutions Home"
+            aria-label={`${company.name} Home`}
             onClick={() => setMenuOpen(false)}
             className="
               flex shrink-0 items-center justify-center
@@ -118,8 +124,9 @@ export default function Navbar() {
             "
           >
             <Image
-              src="/images/logo/cti-logo.jpg"
-              alt="CTI System & Solutions"
+              src={company.logo}
+              unoptimized={company.logo.startsWith("/api/media/")}
+              alt={company.logoAlt}
               width={120}
               height={75}
               priority
@@ -183,10 +190,11 @@ export default function Navbar() {
           {/* Right Side Actions */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {/* Hotline */}
+            {header.showHotline && (
             <a
-              href="tel:+923008443454"
-              aria-label="Call CTI hotline"
-              title="+92 300 8443454"
+              href={contact.hotlineHref}
+              aria-label={`Call ${company.shortName} hotline`}
+              title={contact.hotline}
               className="
                 hidden h-12 w-12 items-center justify-center
                 rounded-full border border-white/70
@@ -199,9 +207,11 @@ export default function Navbar() {
             >
               <Phone size={19} strokeWidth={1.8} />
             </a>
+            )}
             {/* Contact Button */}
+            {header.showContactButton && (
             <Link
-              href="/contact"
+              href={header.contactButtonHref}
               onClick={() => setMenuOpen(false)}
               className="
                 group flex items-center gap-2
@@ -214,8 +224,8 @@ export default function Navbar() {
                 sm:px-6 sm:py-3.5 sm:text-sm
               "
             >
-              <span className="sm:hidden">Contact</span>
-              <span className="hidden sm:inline">Contact Our Team</span>
+              <span className="sm:hidden">{header.mobileContactButtonLabel}</span>
+              <span className="hidden sm:inline">{header.contactButtonLabel}</span>
               <ArrowUpRight
                 size={17}
                 className="
@@ -225,6 +235,7 @@ export default function Navbar() {
                 "
               />
             </Link>
+            )}
             {/* Mobile Menu Button */}
             <button
               type="button"
@@ -266,7 +277,7 @@ export default function Navbar() {
                   tracking-[0.2em] text-slate-400
                 "
               >
-                EXPLORE CTI
+                {header.mobileMenuLabel}
               </p>
               <nav
                 aria-label="Mobile navigation"
@@ -310,8 +321,9 @@ export default function Navbar() {
                 ))}
               </nav>
               {/* Mobile Hotline */}
+              {header.showHotline && (
               <a
-                href="tel:+923008443454"
+                href={contact.hotlineHref}
                 className="
                   mt-3 flex items-center justify-between
                   rounded-xl border border-white/80
@@ -325,10 +337,10 @@ export default function Navbar() {
                       tracking-wider text-slate-400
                     "
                   >
-                    CTI HOTLINE
+                    {company.shortName} HOTLINE
                   </p>
                   <p className="mt-1 text-sm font-bold text-[#202f60]">
-                    +92 300 8443454
+                    {contact.hotline}
                   </p>
                 </div>
                 <span className="flex items-center gap-2 text-sm font-semibold text-[#e60019]">
@@ -336,6 +348,7 @@ export default function Navbar() {
                   <ArrowUpRight size={15} />
                 </span>
               </a>
+              )}
             </div>
           </div>
         </div>

@@ -1,41 +1,60 @@
 import type { Metadata } from "next";
+
+import { getWebsiteSettings } from "@/services/settings.service";
+
 import "./globals.css";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://ctit.com.pk";
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://ctit.com.pk";
 
-const isStaging = process.env.APP_ENV === "staging";
+const isStaging =
+  process.env.APP_ENV === "staging";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+export async function generateMetadata():
+  Promise<Metadata> {
+  const settings = await getWebsiteSettings();
 
-  title: "CTI | System & Solutions",
+  const company = settings["company.info"];
+  const seo = settings["seo.settings"];
 
-  description:
-    "CTI System & Solutions provides integrated fire safety, security, building automation, surveillance and infrastructure solutions across Pakistan.",
+  return {
+    metadataBase: new URL(siteUrl),
 
-  applicationName: "CTI System & Solutions",
+    title: seo.title,
 
-  robots: {
-    index: !isStaging,
-    follow: !isStaging,
-  },
+    description: seo.description,
 
-  openGraph: {
-    type: "website",
-    locale: "en_PK",
-    siteName: "CTI System & Solutions",
-    title: "CTI | System & Solutions",
-    description:
-      "Integrated safety, security, automation and infrastructure solutions across Pakistan.",
-  },
+    applicationName: company.name,
 
-  twitter: {
-    card: "summary_large_image",
-    title: "CTI | System & Solutions",
-    description:
-      "Integrated safety, security and automation solutions across Pakistan.",
-  },
-};
+    robots: {
+      index: !isStaging,
+      follow: !isStaging,
+    },
+
+    openGraph: {
+      type: "website",
+      locale: "en_PK",
+      siteName: company.name,
+      title: seo.title,
+      description: seo.description,
+
+      ...(seo.ogImage
+        ? { images: [seo.ogImage] }
+        : {}),
+    },
+
+    twitter: {
+      card: "summary_large_image",
+      title: seo.title,
+      description: seo.description,
+
+      ...(seo.ogImage
+        ? { images: [seo.ogImage] }
+        : {}),
+    },
+  };
+}
 
 export default function RootLayout({
   children,
@@ -44,11 +63,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>
-        
-        {children}
-        
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

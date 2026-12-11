@@ -1,30 +1,34 @@
-import { contactConfig } from "@/config/contact";
+import {
+  contactConfig,
+  type ContactConfig,
+} from "@/config/contact";
 
-interface WhatsAppInquiry {
+export interface WhatsAppInquiry {
   service?: string;
   solution?: string;
-
   product?: string;
   category?: string;
   model?: string;
   sku?: string;
-
   customMessage?: string;
 }
 
-export function generateWhatsAppLink({
-  service,
-  solution,
-  product,
-  category,
-  model,
-  sku,
-  customMessage,
-}: WhatsAppInquiry): string {
+export function generateWhatsAppLink(
+  {
+    service,
+    solution,
+    product,
+    category,
+    model,
+    sku,
+    customMessage,
+  }: WhatsAppInquiry,
+  config: ContactConfig = contactConfig
+): string {
   const message =
     customMessage?.trim() ||
     [
-      `Hello ${contactConfig.companyName},`,
+      `Hello ${config.companyName},`,
       "",
 
       product
@@ -36,15 +40,10 @@ export function generateWhatsAppLink({
       "",
 
       ...(service ? [`Service: ${service}`] : []),
-
       ...(solution ? [`Solution: ${solution}`] : []),
-
       ...(product ? [`Product: ${product}`] : []),
-
       ...(category ? [`Category: ${category}`] : []),
-
       ...(model ? [`Model: ${model}`] : []),
-
       ...(sku ? [`SKU: ${sku}`] : []),
 
       "",
@@ -54,9 +53,8 @@ export function generateWhatsAppLink({
         : "Please share further details and a quotation.",
 
       "",
-
       "Thank you.",
     ].join("\n");
 
-  return `${contactConfig.whatsappBaseUrl}${contactConfig.whatsapp}?text=${encodeURIComponent(message)}`;
+  return `${config.whatsappBaseUrl}${config.whatsapp}?text=${encodeURIComponent(message)}`;
 }

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { getWebsiteSettings } from "@/services/settings.service";
+import type { SettingsData } from "@/lib/validations/settings";
 
 const services = [
   "Fire Detection & Fire Safety Equipment",
@@ -11,15 +13,6 @@ const services = [
   "Guest Room Management Systems",
   "Nurse Call Management Systems",
   "Elevator, Escalator & HVAC Systems",
-];
-
-const quickLinks = [
-  { name: "Home", href: "/" },
-  { name: "About Us", href: "/about" },
-  { name: "Services", href: "/services" },
-  { name: "Store", href: "/store" },
-  { name: "Blog", href: "/blog" },
-  { name: "Contact Us", href: "/contact" },
 ];
 
 const offices = [
@@ -156,7 +149,7 @@ function ServicesList() {
 
 // Quick Links
 
-function QuickLinksList() {
+function QuickLinksList({ quickLinks }: { quickLinks: SettingsData["footer.quick-links"] }) {
   return (
     <ul className="space-y-2">
       {quickLinks.map((link) => (
@@ -180,7 +173,7 @@ function QuickLinksList() {
 
 // Contact Information
 
-function ContactInformation() {
+function ContactInformation({ contact }: { contact: SettingsData["company.contact"] }) {
   return (
     <div className="space-y-3 text-[13px] leading-5 text-slate-400">
 
@@ -193,11 +186,7 @@ function ContactInformation() {
         />
 
         <div className="min-w-0 space-y-1">
-          {[
-            "info@ctit.com.pk",
-            "support@ctit.com.pk",
-            "aali.ashrraf@ctit.com.pk",
-          ].map((email) => (
+          {contact.emails.map((email) => (
             <a
               key={email}
               href={`mailto:${email}`}
@@ -218,21 +207,13 @@ function ContactInformation() {
         />
 
         <div className="space-y-1">
-          <a
-            href="tel:+92512756435"
-            className="block hover:text-white"
-          >
-            +92 51 2756435
-          </a>
+          {contact.phones.map((phone) => (
+            <a key={phone.href} href={phone.href} className="block hover:text-white">
+              {phone.label}
+            </a>
+          ))}
 
-          <a
-            href="tel:+92512756436"
-            className="block hover:text-white"
-          >
-            +92 51 2756436
-          </a>
-
-          <p>Fax: +92 51 2756436</p>
+          <p>Fax: {contact.fax}</p>
         </div>
       </div>
 
@@ -245,20 +226,20 @@ function ContactInformation() {
         />
 
         <div>
-          <p>Monday – Saturday</p>
+          <p>{contact.workingDays}</p>
 
           <p className="font-medium text-white">
-            9:00 AM – 6:00 PM
+            {contact.workingHours}
           </p>
 
-          <p>Sunday: Closed</p>
+          <p>{contact.closedDays}</p>
         </div>
       </div>
 
       {/* Hotline */}
 
       <a
-        href="tel:+923008443454"
+        href={contact.hotlineHref}
         className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-2.5 transition-colors hover:border-red-500/50"
       >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-500/10 text-red-500">
@@ -271,7 +252,7 @@ function ContactInformation() {
           </p>
 
           <p className="text-sm font-bold text-white">
-            +92 300 8443454
+            {contact.hotline}
           </p>
         </div>
 
@@ -316,34 +297,32 @@ function OfficeCards() {
 
 // CTI Branding
 
-function FooterBrand() {
+function FooterBrand({ company }: { company: SettingsData["company.info"] }) {
   return (
     <div>
       <Link
         href="/"
-        aria-label="CTI System and Solutions homepage"
+        aria-label={`${company.name} homepage`}
         className="inline-block"
       >
         <div className="text-5xl font-black italic leading-none tracking-tighter text-white">
-          CT<span className="text-red-500">I</span>
+          {company.shortName.slice(0, -1)}<span className="text-red-500">{company.shortName.slice(-1)}</span>
         </div>
 
         <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">
-          System & Solutions
+          {company.name.startsWith(`${company.shortName} `) ? company.name.slice(company.shortName.length + 1) : company.name}
         </div>
       </Link>
 
       <p className="mt-4 max-w-[260px] text-[13px] leading-6 text-slate-400">
-        Integrated fire safety, security, building automation
-        and technology solutions for commercial, industrial
-        and residential environments.
+        {company.description}
       </p>
 
       <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5">
         <span className="h-2 w-2 rounded-full bg-red-500" />
 
         <span className="text-[10px] uppercase tracking-wide text-slate-300">
-          Serving Across Pakistan
+          {company.tagline}
         </span>
       </div>
     </div>
@@ -379,7 +358,14 @@ function MobileAccordion({
 
 // Main Footer
 
-export default function Footer() {
+export default async function Footer() {
+  const settings = await getWebsiteSettings();
+  const company = settings["company.info"];
+  const contact = settings["company.contact"];
+  const footer = settings["footer.settings"];
+  const quickLinks = settings["footer.quick-links"].filter(link => link.isVisible).sort((a,b) => a.sortOrder - b.sortOrder);
+  const legalLinks = settings["footer.legal-links"].filter(link => link.isVisible).sort((a,b) => a.sortOrder - b.sortOrder);
+  const columns = ["1fr", ...(footer.showServices ? ["1.4fr"] : []), ...(footer.showQuickLinks ? ["0.65fr"] : []), ...(footer.showContactInformation ? ["1.05fr"] : [])].join(" ");
   return (
     <footer className="relative overflow-hidden bg-[#0f172a] text-white">
 
@@ -401,27 +387,27 @@ export default function Footer() {
               <span className="h-[2px] w-6 bg-red-500" />
 
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-red-500">
-                Work With CTI
+                {footer.eyebrow}
               </span>
             </div>
 
             <h2 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl lg:text-[34px]">
-              Let&apos;s build a{" "}
+              {footer.title}{" "}
               <span className="text-red-500">
-                safer future.
+                {footer.highlightedTitle}
               </span>
             </h2>
 
             <p className="mt-1.5 text-xs text-slate-400 sm:text-sm">
-              Safety. Security. Integrated Technology.
+              {footer.description}
             </p>
           </div>
 
           <Link
-            href="/contact"
+            href={footer.buttonHref}
             className="group inline-flex shrink-0 items-center justify-center gap-4 self-start rounded-lg bg-[#e60012] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-red-700 sm:self-auto"
           >
-            Contact Our Team
+            {footer.buttonLabel}
 
             <Icon
               name="external"
@@ -434,83 +420,99 @@ export default function Footer() {
 
         <div className="hidden border-b border-white/10 py-6 lg:block">
 
-          <div className="grid grid-cols-[1fr_1.4fr_0.65fr_1.05fr] gap-6 xl:gap-10">
+          <div className="grid gap-6 xl:gap-10" style={{ gridTemplateColumns: columns }}>
 
             {/* Branding */}
 
-            <FooterBrand />
+            <FooterBrand company={company} />
 
             {/* Services */}
 
-            <div>
-              <FooterHeading>Our Services</FooterHeading>
+            {footer.showServices && (
+<div>
+              <FooterHeading>{footer.servicesHeading}</FooterHeading>
               <ServicesList />
             </div>
+)}
 
             {/* Quick Links */}
 
-            <div>
-              <FooterHeading>Quick Links</FooterHeading>
-              <QuickLinksList />
+            {footer.showQuickLinks && (
+<div>
+              <FooterHeading>{footer.quickLinksHeading}</FooterHeading>
+              <QuickLinksList quickLinks={quickLinks} />
             </div>
+)}
 
             {/* Contact */}
 
-            <div>
-              <FooterHeading>Get in Touch</FooterHeading>
-              <ContactInformation />
+            {footer.showContactInformation && (
+<div>
+              <FooterHeading>{footer.contactHeading}</FooterHeading>
+              <ContactInformation contact={contact} />
             </div>
+)}
 
           </div>
         </div>
 
         {/* Desktop Office Network */}
 
-        <div className="hidden py-5 lg:block">
+        {footer.showOffices && (
+<div className="hidden py-5 lg:block">
 
           <div className="mb-3 flex items-center gap-3">
 
             <span className="h-[2px] w-6 bg-red-500" />
 
             <h2 className="shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
-              Our Office Network
+              {footer.officesHeading}
             </h2>
 
             <div className="h-px flex-1 bg-white/10" />
 
             <span className="shrink-0 text-xs text-slate-500">
-              05 Offices
+              {String(offices.length).padStart(2, "0")} Offices
             </span>
 
           </div>
 
           <OfficeCards />
         </div>
+)}
 
         {/* Mobile & Tablet Footer */}
 
         <div className="pb-5 pt-5 lg:hidden">
 
           <div className="mb-3 border-b border-white/10 pb-5">
-            <FooterBrand />
+            <FooterBrand company={company} />
           </div>
 
-          <MobileAccordion title="Our Services">
+          {footer.showServices && (
+<MobileAccordion title={footer.servicesHeading}>
             <ServicesList />
           </MobileAccordion>
+)}
 
-          <MobileAccordion title="Quick Links">
-            <QuickLinksList />
+          {footer.showQuickLinks && (
+<MobileAccordion title={footer.quickLinksHeading}>
+            <QuickLinksList quickLinks={quickLinks} />
           </MobileAccordion>
+)}
 
-          <MobileAccordion title="Our Office Network — 05 Offices">
+          {footer.showOffices && (
+<MobileAccordion title={`${footer.officesHeading} — ${String(offices.length).padStart(2, "0")} Offices`}>
             <OfficeCards />
           </MobileAccordion>
+)}
 
-          <div className="pt-5">
-            <FooterHeading>Get in Touch</FooterHeading>
-            <ContactInformation />
+          {footer.showContactInformation && (
+<div className="pt-5">
+            <FooterHeading>{footer.contactHeading}</FooterHeading>
+            <ContactInformation contact={contact} />
           </div>
+)}
 
         </div>
       </div>
@@ -522,36 +524,17 @@ export default function Footer() {
         <div className="mx-auto flex max-w-[1600px] flex-col items-center justify-between gap-2 px-5 py-3 sm:px-8 lg:flex-row lg:px-12">
 
           <p className="text-center text-[11px] leading-5 text-slate-400 lg:text-left">
-            © 2026 CTI System & Solutions. All rights reserved.
+            © {new Date().getFullYear()} {footer.copyright}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
 
-            <Link
-              href="/privacy-policy"
-              className="transition-colors hover:text-white"
-            >
-              Privacy Policy
-            </Link>
-
-            <span className="text-slate-600">|</span>
-
-            <Link
-              href="/terms-and-conditions"
-              className="transition-colors hover:text-white"
-            >
-              Terms & Conditions
-            </Link>
-
-            <span className="text-slate-600">|</span>
-
-            <Link
-              href="/cookie-policy"
-              className="transition-colors hover:text-white"
-            >
-              Cookie Policy
-            </Link>
-
+            {legalLinks.map((link, index) => (
+              <span key={`${link.href}-${index}`} className="inline-flex items-center gap-3">
+                {index > 0 && <span className="text-slate-600">|</span>}
+                <Link href={link.href} className="transition-colors hover:text-white">{link.name}</Link>
+              </span>
+            ))}
           </div>
         </div>
       </div>
